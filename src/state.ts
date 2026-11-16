@@ -397,7 +397,7 @@ export class CoreState {
       order,
       players,
       random,
-      stack: { elements },
+      stack,
       started,
       void: voidZone,
     } = this;
@@ -413,7 +413,7 @@ export class CoreState {
       order: order.toArray(),
       players: Object.fromEntries(players.entries().map(([id, player]) => [id, player.toJSON()])),
       random: random.toJSON(),
-      stack: elements.slice(),
+      stack: stack.toArray(),
       started,
       void: voidZone.values().toArray(),
     };

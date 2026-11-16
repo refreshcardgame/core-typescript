@@ -1,4 +1,4 @@
-import { DoublyLinkedList } from "data-structure-typed";
+import { DoublyLinkedList, Stack } from "data-structure-typed";
 import { capitalize, isObject } from "lodash-es";
 import type { OverrideProperties } from "type-fest";
 import { Type } from "typebox";
@@ -63,6 +63,11 @@ export const CoreEventPriorityData = Type.Object({
   step: Type.Number(),
 });
 export type CoreEventPriorityData = Type.Static<typeof CoreEventPriorityData>;
+export const CoreSubevent = Type.Object({
+  instructions: Type.Array(CoreInstruction),
+  step: Type.Number(),
+});
+export type CoreSubevent = Type.Static<typeof CoreSubevent>;
 export const CoreEventData = Type.Interface([CoreEventPayload, CoreNamed], {
   aliases: Type.Array(Type.String()),
   character: Type.Optional(Type.String()),
@@ -76,6 +81,7 @@ export const CoreEventData = Type.Interface([CoreEventPayload, CoreNamed], {
   resolve: Type.Array(CoreInstruction),
   result: Type.Optional(Type.Boolean()),
   step: Type.Number(),
+  subevents: Type.Array(CoreSubevent),
   timings: Type.Array(Type.String()),
   variables: Type.Record(Type.String(), Type.Unknown()),
 });
@@ -303,6 +309,7 @@ export class CoreEvent implements CoreRunner {
   resolve: CoreInstruction[];
   result?: boolean;
   step: number;
+  subevents: Stack<CoreSubevent, CoreSubevent>;
   timings: string[];
   type = CORE_EVENT_TYPE;
   variables: Map<string, unknown>;
@@ -323,6 +330,7 @@ export class CoreEvent implements CoreRunner {
       resolve,
       result,
       step,
+      subevents,
       timings,
       variables,
     }: CoreEventOptions,
@@ -342,6 +350,7 @@ export class CoreEvent implements CoreRunner {
     this.resolve = resolve ?? [];
     if (typeof result === "boolean") this.result = result;
     this.step = step ?? 0;
+    this.subevents = new Stack(subevents);
     this.timings = timings ?? [];
     this.variables = new Map(Object.entries(variables ?? {}).map(([key, value]) => [key, value]));
   }
@@ -369,12 +378,9 @@ export class CoreEvent implements CoreRunner {
       const responseForm: CoreResponseForm = (response[player] = {});
 
       for (const [field, { options }] of Object.entries(form)) {
-        const rawFieldResponse = rawResponse?.[player]?.[field] ?? [];
-        responseForm[field] = rawFieldResponse.map((index) => {
-          let option = options[index];
-          if (isObtainablePayload(option)) option = this.game.state.get(option);
-          return option;
-        });
+        responseForm[field] = (rawResponse?.[player]?.[field] ?? []).map((index) =>
+          this.parse(options[index]),
+        );
       }
     }
 
@@ -506,6 +512,7 @@ export class CoreEvent implements CoreRunner {
       resolve,
       result,
       step,
+      subevents,
       timings,
       type,
       variables,
@@ -526,6 +533,7 @@ export class CoreEvent implements CoreRunner {
       step,
       timings: timings.slice(),
       type,
+      subevents: subevents.toArray(),
       variables: Object.fromEntries(variables.entries().map(([key, value]) => [key, value])),
     };
     if (typeof character === "string") data.character = character;

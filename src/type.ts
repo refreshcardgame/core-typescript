@@ -4,7 +4,7 @@ import { CORE_OBJECT_TYPE } from "./constants/object.ts";
 import { CORE_PLAYER_TYPE } from "./constants/player.ts";
 import { CORE_TYPE_GENERIC } from "./constants/type.ts";
 import type { CoreObject } from "./object.ts";
-import { isTypedPayload, toTypedPayload } from "./payload.ts";
+import { isObtainablePayload, isTypedPayload, toTypedPayload } from "./payload.ts";
 import type { CorePlayer } from "./player.ts";
 import { isDestination, toDestinationData } from "./position.ts";
 
@@ -41,7 +41,7 @@ export function isCorePlayer(value: unknown): value is CorePlayer {
 }
 
 export function serialize(value: unknown): unknown {
-  if (isTypedPayload(value)) return toTypedPayload(value);
+  if (isObtainablePayload(value)) return toTypedPayload(value);
   if (isDestination(value)) return toDestinationData(value);
   if (Array.isArray(value)) return value.map(serialize);
   return structuredClone(value);
