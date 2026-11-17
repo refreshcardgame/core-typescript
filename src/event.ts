@@ -65,6 +65,7 @@ export const CoreEventPriorityData = Type.Object({
 export type CoreEventPriorityData = Type.Static<typeof CoreEventPriorityData>;
 export const CoreSubevent = Type.Object({
   instructions: Type.Array(CoreInstruction),
+  result: Type.Optional(Type.Boolean()),
   step: Type.Number(),
 });
 export type CoreSubevent = Type.Static<typeof CoreSubevent>;
@@ -191,7 +192,10 @@ const handlers: CoreInstructionHandlers = {
       return event.parse(Reflect.get(evaluatedFrom, evaluatedProperty) as unknown);
   },
   goto: (event, { target }, response) => {
-    event.step = Number(event.evaluate(target, response));
+    const step = Number(event.evaluate(target, response));
+    const subevent = event.subevents.peek();
+    if (subevent) subevent.step = step;
+    else event.step = step;
   },
   greater: (event, { left, right }, response) =>
     Number(event.evaluate(left, response)) > Number(event.evaluate(right, response)),
@@ -253,11 +257,18 @@ const handlers: CoreInstructionHandlers = {
     ]?.[Number(event.evaluate(index, response))];
   },
   return: (event, { value }, response) => {
-    event.result = typeof value === "undefined" ? true : Boolean(event.evaluate(value, response));
+    const result = typeof value === "undefined" ? true : Boolean(event.evaluate(value, response));
+    const subevent = event.subevents.peek();
+    if (subevent) subevent.result = result;
+    else event.result = result;
   },
   round: ({ game }) => game.round(),
   sequence: (event, { instructions }, response) =>
     instructions.reduce<unknown>((_, instruction) => event.evaluate(instruction, response), void 0),
+  timing: (event, { name }, response) => {
+    const evaluated = event.evaluate(name, response);
+    return typeof evaluated === "string" && event.timings.includes(evaluated);
+  },
   transfer: (event, { destinations }, response) => {
     const evaluated = event.evaluate(destinations, response);
     if (!Array.isArray(evaluated)) return 0;
@@ -396,8 +407,7 @@ export class CoreEvent implements CoreRunner {
     if (!validateResponse(this.request, rawResponse)) return wrapResult(this.request);
     const response = this.getResponse(rawResponse);
     delete this.request;
-    const result = this[`next${capitalize(this.phase)}`](response);
-    return result;
+    return this[`next${capitalize(this.phase)}`](response);
   }
 
   nextInstruction(instruction: CoreInstruction, response: CoreResponse): CoreRunnerResult {
@@ -432,6 +442,7 @@ export class CoreEvent implements CoreRunner {
   }
 
   nextRegister(response: CoreResponse): CoreRunnerResult {
+    if (this.subevents.size) return this.nextSubevent(response);
     const instruction = this.register[this.step];
 
     if (!instruction) {
@@ -463,6 +474,7 @@ export class CoreEvent implements CoreRunner {
       if (!result.done) return result;
     }
 
+    if (this.subevents.size) return this.nextSubevent(response);
     const instruction = this.resolve[this.step];
 
     if (!instruction) {
@@ -477,6 +489,26 @@ export class CoreEvent implements CoreRunner {
     if (typeof this.result === "boolean") {
       this.phase = CORE_AFTER_EVENT_PHASE;
       this.step = 0;
+      return wrapResult();
+    }
+
+    return result;
+  }
+
+  nextSubevent(response: CoreResponse): CoreRunnerResult {
+    const subevent = this.subevents.peek();
+    if (!subevent) return wrapResult();
+    const instruction = subevent.instructions[subevent.step];
+
+    if (!instruction) {
+      this.subevents.pop();
+      return wrapResult();
+    }
+
+    const result = this.nextInstruction(instruction, response);
+
+    if (typeof subevent.result === "boolean") {
+      this.subevents.pop();
       return wrapResult();
     }
 

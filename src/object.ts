@@ -7,9 +7,9 @@ import { CORE_FIELD_ZONE } from "./constants/position.ts";
 import { CoreEvent, CoreEventOptionsValidator } from "./event.ts";
 import use from "./events/use.json" with { type: "json" };
 import type { CoreGame } from "./game.ts";
-import { CoreTypedPayload, toTypedPayload } from "./payload.ts";
+import { CoreTypedPayload } from "./payload.ts";
 import { CorePositionData } from "./position.ts";
-import { CoreNamed } from "./type.ts";
+import { CoreNamed, serialize } from "./type.ts";
 
 export const CoreObjectPayload = Type.Call(CoreTypedPayload, [CoreObjectType]);
 export type CoreObjectPayload = Type.Static<typeof CoreObjectPayload>;
@@ -111,7 +111,7 @@ export class CoreObject {
       return this.game.state.run(
         new CoreEvent(this.game, {
           ...CoreEventOptionsValidator.Parse(use),
-          variables: { character: toTypedPayload(this), object: toTypedPayload(object) },
+          variables: { character: serialize(this), object: serialize(object) },
         }),
       );
   }

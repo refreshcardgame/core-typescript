@@ -27,6 +27,7 @@ import {
   CoreRoundInstructionType,
   CoreSequenceInstructionType,
   CoreStartPhaseName,
+  CoreTimingInstructionType,
   CoreTransferInstructionType,
   CoreTriggerInstructionType,
   CoreTurnInstructionType,
@@ -160,6 +161,9 @@ const CoreInstructionDefs = {
     [Type.Call(CoreTyped, [CoreSequenceInstructionType])],
     { instructions: Type.Array(CoreCyclicInstructionOrLiteralRef) },
   ),
+  CoreCyclicTimingInstruction: Type.Interface([Type.Call(CoreTyped, [CoreTimingInstructionType])], {
+    name: CoreCyclicInstructionOrLiteralRef,
+  }),
   CoreCyclicTransferInstruction: Type.Interface(
     [Type.Call(CoreTyped, [CoreTransferInstructionType])],
     { destinations: CoreCyclicInstructionRef },
@@ -208,6 +212,7 @@ const CoreInstructionDefs = {
     Type.Ref("CoreCyclicRoundInstruction"),
     Type.Ref("CoreCyclicSequenceInstruction"),
     Type.Ref("CoreCyclicSingleDrawInstruction"),
+    Type.Ref("CoreCyclicTimingInstruction"),
     Type.Ref("CoreCyclicTransferInstruction"),
     Type.Ref("CoreCyclicTriggerInstruction"),
     Type.Ref("CoreCyclicTurnInstruction"),
