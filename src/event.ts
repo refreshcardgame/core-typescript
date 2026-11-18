@@ -101,6 +101,9 @@ export const CoreEventOptionsValidator: Validator<typeof CoreEventOptions> =
   Compile(CoreEventOptions);
 export const basicActions = [CORE_ROTATE_ACTION];
 
+const internals: Record<string, ((event: CoreEvent, response?: CoreResponse) => unknown)[]> = {
+  transfer: [(event, response) => {}],
+};
 const handlers: CoreInstructionHandlers = {
   add: (event, { left, right }, response) =>
     Number(event.evaluate(left, response)) + Number(event.evaluate(right, response)),
@@ -192,10 +195,7 @@ const handlers: CoreInstructionHandlers = {
       return event.parse(Reflect.get(evaluatedFrom, evaluatedProperty) as unknown);
   },
   goto: (event, { target }, response) => {
-    const step = Number(event.evaluate(target, response));
-    const subevent = event.subevents.peek();
-    if (subevent) subevent.step = step;
-    else event.step = step;
+    event.setStep(Number(event.evaluate(target, response)));
   },
   greater: (event, { left, right }, response) =>
     Number(event.evaluate(left, response)) > Number(event.evaluate(right, response)),
@@ -203,6 +203,8 @@ const handlers: CoreInstructionHandlers = {
     if (event.evaluate(condition, response)) return event.evaluate(thenInstruction, response);
     if (typeof elseInstruction !== "undefined") return event.evaluate(elseInstruction, response);
   },
+  internal: (event, { instruction }, response) =>
+    internals[instruction]?.[event.getStep()]?.(event, response),
   less: (event, { left, right }, response) =>
     Number(event.evaluate(left, response)) < Number(event.evaluate(right, response)),
   map: (event, { each, of, to }, response) => {
@@ -398,6 +400,10 @@ export class CoreEvent implements CoreRunner {
     return response;
   }
 
+  getStep(): number {
+    return (this.subevents.peek() ?? this).step;
+  }
+
   getVariable(name: string): unknown {
     return this.parse(this.variables.get(name));
   }
@@ -408,12 +414,6 @@ export class CoreEvent implements CoreRunner {
     const response = this.getResponse(rawResponse);
     delete this.request;
     return this[`next${capitalize(this.phase)}`](response);
-  }
-
-  nextInstruction(instruction: CoreInstruction, response: CoreResponse): CoreRunnerResult {
-    this.step++;
-    this.evaluate(instruction, response);
-    return wrapResult(this.request);
   }
 
   nextAfter(response: CoreResponse): CoreRunnerResult {
@@ -451,7 +451,8 @@ export class CoreEvent implements CoreRunner {
       return wrapResult();
     }
 
-    const result = this.nextInstruction(instruction, response);
+    this.step++;
+    this.evaluate(instruction, response);
 
     if (this.result) {
       this.phase = CORE_BEFORE_EVENT_PHASE;
@@ -465,7 +466,7 @@ export class CoreEvent implements CoreRunner {
       return wrapResult(false);
     }
 
-    return result;
+    return wrapResult(this.request);
   }
 
   nextResolve(response: CoreResponse): CoreRunnerResult {
@@ -484,7 +485,8 @@ export class CoreEvent implements CoreRunner {
       return wrapResult();
     }
 
-    const result = this.nextInstruction(instruction, response);
+    this.step++;
+    this.evaluate(instruction, response);
 
     if (typeof this.result === "boolean") {
       this.phase = CORE_AFTER_EVENT_PHASE;
@@ -492,7 +494,7 @@ export class CoreEvent implements CoreRunner {
       return wrapResult();
     }
 
-    return result;
+    return wrapResult(this.request);
   }
 
   nextSubevent(response: CoreResponse): CoreRunnerResult {
@@ -505,14 +507,15 @@ export class CoreEvent implements CoreRunner {
       return wrapResult();
     }
 
-    const result = this.nextInstruction(instruction, response);
+    subevent.step++;
+    this.evaluate(instruction, response);
 
     if (typeof subevent.result === "boolean") {
       this.subevents.pop();
       return wrapResult();
     }
 
-    return result;
+    return wrapResult(this.request);
   }
 
   parse(value: unknown): unknown {
@@ -520,6 +523,11 @@ export class CoreEvent implements CoreRunner {
     if (isObtainablePayload(value)) return this.game.state.get(value);
     if (Array.isArray(value)) return value.map((v) => this.parse(v));
     return value;
+  }
+
+  setStep(step: number): this {
+    (this.subevents.peek() ?? this).step = step;
+    return this;
   }
 
   setVariable(name: string, value?: unknown): unknown {

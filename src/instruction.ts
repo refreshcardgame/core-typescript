@@ -11,6 +11,7 @@ import {
   CoreGotoInstructionType,
   CoreGreaterInstructionType,
   CoreIfInstructionType,
+  CoreInternalInstructionType,
   CoreLessInstructionType,
   CoreMainPhaseName,
   CoreMapInstructionType,
@@ -98,6 +99,10 @@ const CoreInstructionDefs = {
     then: CoreCyclicInstructionOrLiteralRef,
     else: Type.Optional(CoreCyclicInstructionOrLiteralRef),
   }),
+  CoreCyclicInternalInstruction: Type.Interface(
+    [Type.Call(CoreTyped, [CoreInternalInstructionType])],
+    { instruction: Type.String() },
+  ),
   CoreCyclicLessInstruction: Type.Interface([Type.Call(CoreTyped, [CoreLessInstructionType])], {
     left: CoreCyclicInstructionOrLiteralRef,
     right: CoreCyclicInstructionOrLiteralRef,
@@ -196,6 +201,7 @@ const CoreInstructionDefs = {
     Type.Ref("CoreCyclicGotoInstruction"),
     Type.Ref("CoreCyclicGreaterInstruction"),
     Type.Ref("CoreCyclicIfInstruction"),
+    Type.Ref("CoreCyclicInternalInstruction"),
     Type.Ref("CoreCyclicLessInstruction"),
     Type.Ref("CoreCyclicMapInstruction"),
     Type.Ref("CoreCyclicMultipleDrawInstruction"),
