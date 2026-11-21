@@ -18,22 +18,17 @@ import {
   CoreRegisterPhase,
   CoreResolvePhase,
 } from "./constants/event.ts";
-import { CORE_HAND_ZONE } from "./constants/position.ts";
 import type { CoreGame } from "./game.ts";
 import {
   CoreInstruction,
   CoreInstructionOrLiteral,
   type CoreInstructionHandlers,
+  type CoreInternals,
 } from "./instruction.ts";
-import { takeRight, toRotated } from "./iterator.ts";
-import { CoreTypedPayload, isObtainablePayload } from "./payload.ts";
+import { toRotated } from "./iterator.ts";
+import { CoreTypedPayload } from "./payload.ts";
 import type { CorePlayer } from "./player.ts";
-import {
-  isDestination,
-  isDestinationData,
-  toDestination,
-  type CoreDestination,
-} from "./position.ts";
+import { isDestination } from "./position.ts";
 import {
   CoreRequest,
   CoreRequestForm,
@@ -45,7 +40,7 @@ import {
   type CoreRunner,
   type CoreRunnerResult,
 } from "./runner.ts";
-import { CoreNamed, isCorePlayer, serialize } from "./type.ts";
+import { CoreNamed, isCoreActor, isCorePlayer, serialize, type CoreActor } from "./type.ts";
 
 export const CoreEventPayload = Type.Call(CoreTypedPayload, [CoreEventType]);
 export type CoreEventPayload = Type.Static<typeof CoreEventPayload>;
@@ -101,8 +96,20 @@ export const CoreEventOptionsValidator: Validator<typeof CoreEventOptions> =
   Compile(CoreEventOptions);
 export const basicActions = [CORE_ROTATE_ACTION];
 
-const internals: Record<string, ((event: CoreEvent, response?: CoreResponse) => unknown)[]> = {
-  transfer: [(event, response) => {}],
+const internals: CoreInternals = {
+  transfer: [
+    (event) => {
+      const destinations = event.getVariable("destinations");
+      if (!Array.isArray(destinations)) return 0;
+      let count = 0;
+
+      for (const { objects, position, index } of destinations.filter(isDestination)) {
+        count += event.game.state.transfer(event.game.state.getObjects(objects), position, index);
+      }
+
+      return count;
+    },
+  ],
 };
 const handlers: CoreInstructionHandlers = {
   add: (event, { left, right }, response) =>
@@ -110,52 +117,35 @@ const handlers: CoreInstructionHandlers = {
   and: (event, { left, right }, response) =>
     event.evaluate(left, response) && event.evaluate(right, response),
   draw: (event, instruction, response) => {
-    if ("player" in instruction) {
-      const evaluatedPlayer = event.evaluate(instruction.player, response);
+    if ("actor" in instruction) {
+      const evaluatedActor = event.evaluate(instruction.actor, response);
       return (
-        isCorePlayer(evaluatedPlayer) &&
-        event.game.transfer([
-          {
-            objects: event.game.state.getObjects(
-              takeRight(evaluatedPlayer.deck, Number(event.evaluate(instruction.count, response))),
-            ),
-            position: { zone: CORE_HAND_ZONE, player: evaluatedPlayer },
-          },
-        ])
+        isCoreActor(evaluatedActor) &&
+        evaluatedActor.draw(Number(event.evaluate(instruction.count, response)))
       );
     }
 
-    const evaluatedPlayers = event.evaluate(instruction.players, response);
-    if (!Array.isArray(evaluatedPlayers)) return;
-    const destinations: CoreDestination[] = [];
+    const evaluatedActors = event.evaluate(instruction.actors, response);
+    if (!Array.isArray(evaluatedActors)) return;
 
-    if (typeof instruction.each === "undefined")
-      for (const player of evaluatedPlayers.filter(isCorePlayer)) {
-        destinations.push({
-          objects: event.game.state.getObjects(
-            takeRight(player.deck, Number(event.evaluate(instruction.count, response))),
-          ),
-          position: { zone: CORE_HAND_ZONE, player },
-        });
-      }
-    else {
-      const name = String(event.evaluate(instruction.each, response));
-      const previous = event.getVariable(name);
-
-      for (const player of evaluatedPlayers.filter(isCorePlayer)) {
-        event.setVariable(name, player);
-        destinations.push({
-          objects: event.game.state.getObjects(
-            takeRight(player.deck, Number(event.evaluate(instruction.count, response))),
-          ),
-          position: { zone: CORE_HAND_ZONE, player },
-        });
-      }
-
-      event.setVariable(name, previous);
+    if (typeof instruction.each === "undefined") {
+      const count = Number(event.evaluate(instruction.count, response));
+      return event.game.draw(
+        new Map(evaluatedActors.filter(isCoreActor).map((actor) => [actor, count])),
+      );
     }
 
-    return event.game.transfer(destinations);
+    const name = String(event.evaluate(instruction.each, response));
+    const counts = new Map<CoreActor, number>();
+    const previous = event.getVariable(name);
+
+    for (const actor of evaluatedActors.filter(isCoreActor)) {
+      event.setVariable(name, actor);
+      counts.set(actor, Number(event.evaluate(instruction.count, response)));
+    }
+
+    event.setVariable(name, previous);
+    return event.game.draw(counts);
   },
   equal: (event, { left, right }, response) =>
     event.evaluate(left, response) === event.evaluate(right, response),
@@ -192,7 +182,7 @@ const handlers: CoreInstructionHandlers = {
       (typeof evaluatedProperty === "string" || typeof evaluatedProperty === "number") &&
       evaluatedProperty in evaluatedFrom
     )
-      return event.parse(Reflect.get(evaluatedFrom, evaluatedProperty) as unknown);
+      return event.game.state.parse(Reflect.get(evaluatedFrom, evaluatedProperty));
   },
   goto: (event, { target }, response) => {
     event.setStep(Number(event.evaluate(target, response)));
@@ -203,8 +193,7 @@ const handlers: CoreInstructionHandlers = {
     if (event.evaluate(condition, response)) return event.evaluate(thenInstruction, response);
     if (typeof elseInstruction !== "undefined") return event.evaluate(elseInstruction, response);
   },
-  internal: (event, { instruction }, response) =>
-    internals[instruction]?.[event.getStep()]?.(event, response),
+  internal: (event, { name }, response) => internals[name]?.[event.getStep()]?.(event, response),
   less: (event, { left, right }, response) =>
     Number(event.evaluate(left, response)) < Number(event.evaluate(right, response)),
   map: (event, { each, of, to }, response) => {
@@ -259,10 +248,7 @@ const handlers: CoreInstructionHandlers = {
     ]?.[Number(event.evaluate(index, response))];
   },
   return: (event, { value }, response) => {
-    const result = typeof value === "undefined" ? true : Boolean(event.evaluate(value, response));
-    const subevent = event.subevents.peek();
-    if (subevent) subevent.result = result;
-    else event.result = result;
+    event.setResult(typeof value === "undefined" ? true : Boolean(event.evaluate(value, response)));
   },
   round: ({ game }) => game.round(),
   sequence: (event, { instructions }, response) =>
@@ -273,16 +259,7 @@ const handlers: CoreInstructionHandlers = {
   },
   transfer: (event, { destinations }, response) => {
     const evaluated = event.evaluate(destinations, response);
-    if (!Array.isArray(evaluated)) return 0;
-    let count = 0;
-
-    for (const { objects, position, index } of evaluated
-      .filter(isDestination)
-      .filter((destination) => !!destination)) {
-      count += event.game.state.transfer(objects, position, index);
-    }
-
-    return count;
+    if (Array.isArray(evaluated)) return event.game.transfer(evaluated.filter(isDestination));
   },
   trigger: (event, { timings }, response) => {
     if (event.phase === CORE_RESOLVE_EVENT_PHASE)
@@ -392,7 +369,7 @@ export class CoreEvent implements CoreRunner {
 
       for (const [field, { options }] of Object.entries(form)) {
         responseForm[field] = (rawResponse?.[player]?.[field] ?? []).map((index) =>
-          this.parse(options[index]),
+          this.game.state.parse(options[index]),
         );
       }
     }
@@ -400,12 +377,16 @@ export class CoreEvent implements CoreRunner {
     return response;
   }
 
+  getResult(): boolean | undefined {
+    return (this.subevents.peek() ?? this).result;
+  }
+
   getStep(): number {
     return (this.subevents.peek() ?? this).step;
   }
 
   getVariable(name: string): unknown {
-    return this.parse(this.variables.get(name));
+    return this.game.state.parse(this.variables.get(name));
   }
 
   next(rawResponse?: CoreRawResponse): CoreRunnerResult {
@@ -518,11 +499,9 @@ export class CoreEvent implements CoreRunner {
     return wrapResult(this.request);
   }
 
-  parse(value: unknown): unknown {
-    if (isDestinationData(value)) return toDestination(this.game, value);
-    if (isObtainablePayload(value)) return this.game.state.get(value);
-    if (Array.isArray(value)) return value.map((v) => this.parse(v));
-    return value;
+  setResult(result: boolean): this {
+    (this.subevents.peek() ?? this).result = result;
+    return this;
   }
 
   setStep(step: number): this {

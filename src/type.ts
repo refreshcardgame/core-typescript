@@ -6,7 +6,8 @@ import { CORE_TYPE_GENERIC } from "./constants/type.ts";
 import type { CoreObject } from "./object.ts";
 import { isObtainablePayload, isTypedPayload, toTypedPayload } from "./payload.ts";
 import type { CorePlayer } from "./player.ts";
-import { isDestination, toDestinationData } from "./position.ts";
+
+export type CoreActor = CoreObject | CorePlayer;
 
 export type CoreCall<Target extends Type.TSchema, Arguments extends unknown[]> = Type.Static<
   ReturnType<
@@ -40,9 +41,12 @@ export function isCorePlayer(value: unknown): value is CorePlayer {
   return isCustomObject(value) && isTypedPayload(value) && value.type === CORE_PLAYER_TYPE;
 }
 
+export function isCoreActor(value: unknown): value is CoreActor {
+  return isCoreObject(value) || isCorePlayer(value);
+}
+
 export function serialize(value: unknown): unknown {
   if (isObtainablePayload(value)) return toTypedPayload(value);
-  if (isDestination(value)) return toDestinationData(value);
   if (Array.isArray(value)) return value.map(serialize);
   return structuredClone(value);
 }

@@ -8,7 +8,7 @@
   "js/ts.tsdk.path": "./node_modules/typescript",
   "json.schemas": [
     {
-      "fileMatch": ["${workspaceFolder}/src/events/*.json"],
+      "fileMatch": ["${workspaceFolder}/src/events/**/*.json"],
       "url": "./dist/schemas/options/event.schema.json"
     }
   ]

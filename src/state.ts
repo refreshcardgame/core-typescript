@@ -12,14 +12,14 @@ import {
 } from "./constants/position.ts";
 import { CoreEvent, CoreEventData, CoreEventOptions } from "./event.ts";
 import type { CoreGame } from "./game.ts";
+import { toRotated } from "./iterator.ts";
 import { CoreTuple } from "./math.ts";
 import { CoreObject, CoreObjectData, CoreObjectOptions } from "./object.ts";
-import { type CoreObtainable, type CoreTypedPayload } from "./payload.ts";
+import { isObtainablePayload, type CoreObtainable, type CoreTypedPayload } from "./payload.ts";
 import { CorePlayer, CorePlayerData, CorePlayerOptions } from "./player.ts";
 import {
+  CoreFieldLocation,
   isSamePosition,
-  toPositionData,
-  type CoreFieldLocation,
   type CoreObjectIndex,
   type CorePosition,
 } from "./position.ts";
@@ -129,7 +129,10 @@ export class CoreState {
   }
 
   getAllPlayers(): CorePlayer[] {
-    return this.getPlayers(this.order.toArray());
+    const turnPointer = this.getTurnPointer();
+    return this.getPlayers(
+      (turnPointer ? toRotated(this.order, turnPointer.id) : this.order).toArray(),
+    );
   }
 
   getCard(id?: string): CoreCard | undefined {
@@ -210,7 +213,7 @@ export class CoreState {
         return this.inVoid(objects);
 
       default:
-        return position.player.in(objects, position.zone, index);
+        return this.getPlayer(position.player)?.in(objects, position.zone, index) ?? 0;
     }
   }
 
@@ -233,17 +236,17 @@ export class CoreState {
     { coordinates, direction }: CoreFieldLocation,
     { side, target }: CoreObjectIndex = { side: CORE_AFTER_SIDE },
   ): number {
-    if (coordinates.getDimensions() !== this.dimensions) return 0;
+    if (CoreTuple.from(coordinates).getDimensions() !== this.dimensions) return 0;
     if (!Array.isArray(objects)) objects = [objects];
 
     for (const object of objects) {
-      object.position = toPositionData({ coordinates, direction, zone: CORE_FIELD_ZONE });
+      object.position = { coordinates, direction, zone: CORE_FIELD_ZONE };
     }
 
-    const fieldObjects = this.field.get(coordinates.toString());
+    const fieldObjects = this.field.get(coordinates);
 
     if (!fieldObjects) {
-      this.field.set(coordinates.toString(), new DoublyLinkedList(objects.map(({ id }) => id)));
+      this.field.set(coordinates, new DoublyLinkedList(objects.map(({ id }) => id)));
       return objects.length;
     }
 
@@ -258,7 +261,7 @@ export class CoreState {
       return objects.length;
     }
 
-    const node = fieldObjects.getNode(target.id);
+    const node = fieldObjects.getNode(this.getObject(target)?.id);
 
     if (!node) {
       fieldObjects[`${side === CORE_BEFORE_SIDE ? "unshift" : "push"}Many`](
@@ -357,6 +360,12 @@ export class CoreState {
     }
 
     return count;
+  }
+
+  parse(value: unknown): unknown {
+    if (isObtainablePayload(value)) return this.get(value);
+    if (Array.isArray(value)) return value.map((v) => this.parse(v));
+    return value;
   }
 
   run(event: CoreEvent): CoreEvent {

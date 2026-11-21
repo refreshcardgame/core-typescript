@@ -12,7 +12,8 @@ import round from "./events/round.json" with { type: "json" };
 import transfer from "./events/transfer.json" with { type: "json" };
 import { CoreTuple } from "./math.ts";
 import { CoreObject } from "./object.ts";
-import { toDestinationData, type CoreDestination } from "./position.ts";
+import type { CorePlayer } from "./player.ts";
+import { type CoreDestination } from "./position.ts";
 import {
   wrapResult,
   type CoreRawResponse,
@@ -20,6 +21,7 @@ import {
   type CoreRunnerResult,
 } from "./runner.ts";
 import { CoreState, type CoreStateOptions } from "./state.ts";
+import { isCoreObject, type CoreActor } from "./type.ts";
 
 export interface CoreGameOptions {
   definition?: CoreDefinitionOptions;
@@ -36,6 +38,35 @@ export class CoreGame implements CoreRunner {
     this.definition = new CoreDefinition(definition);
     this.state = new CoreState(this, state);
     this.version = version ?? 0n;
+  }
+
+  draw(counts: Map<CoreActor, number>): CoreEvent | undefined {
+    const destinations = new Map<CorePlayer, string[]>();
+
+    for (const [actor, count] of counts) {
+      if (count <= 0) continue;
+      let player;
+
+      if (isCoreObject(actor)) {
+        if (!actor.isActiveCharacter()) continue;
+        const controller = actor.getController();
+        if (!controller) continue;
+        player = controller;
+      } else player = actor;
+
+      const objects = destinations.getOrInsert(player, []);
+      objects.unshift(...player.getTopDeck(count, objects));
+    }
+
+    if (!destinations.size) return;
+    const allPlayers = new Map(this.state.getAllPlayers().map((id, index) => [id, index]));
+    return this.transfer(
+      destinations
+        .entries()
+        .toArray()
+        .sort(([a], [b]) => (allPlayers.get(a) ?? Infinity) - (allPlayers.get(b) ?? Infinity))
+        .map(([{ id }, objects]) => ({ objects, position: { zone: CORE_HAND_ZONE, player: id } })),
+    );
   }
 
   initial(): CoreEvent {
@@ -87,7 +118,7 @@ export class CoreGame implements CoreRunner {
           /** @todo */
         } else {
           this.state.inField(object, {
-            coordinates: new CoreTuple(this.state.field.size),
+            coordinates: new CoreTuple(this.state.field.size).toString(),
             direction: CORE_NORTH_CARDINAL,
           });
           player.characters.push(object.id);
@@ -99,12 +130,13 @@ export class CoreGame implements CoreRunner {
     return this;
   }
 
-  transfer(destinations: CoreDestination[]): CoreEvent {
-    return this.state.run(
-      new CoreEvent(this, {
-        ...CoreEventOptionsValidator.Parse(transfer),
-        variables: { destinations: destinations.map(toDestinationData) },
-      }),
-    );
+  transfer(destinations: CoreDestination[]): CoreEvent | undefined {
+    if (destinations.length)
+      return this.state.run(
+        new CoreEvent(this, {
+          ...CoreEventOptionsValidator.Parse(transfer),
+          variables: { destinations },
+        }),
+      );
   }
 }

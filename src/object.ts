@@ -8,15 +8,17 @@ import { CoreEvent, CoreEventOptionsValidator } from "./event.ts";
 import use from "./events/use.json" with { type: "json" };
 import type { CoreGame } from "./game.ts";
 import { CoreTypedPayload } from "./payload.ts";
-import { CorePositionData } from "./position.ts";
+import type { CorePlayer } from "./player.ts";
+import { CorePosition } from "./position.ts";
 import { CoreNamed, serialize } from "./type.ts";
 
 export const CoreObjectPayload = Type.Call(CoreTypedPayload, [CoreObjectType]);
 export type CoreObjectPayload = Type.Static<typeof CoreObjectPayload>;
 export const CoreObjectInformation = Type.Interface([CoreCardInformation], {
   cards: Type.Array(Type.String()),
+  controller: Type.Optional(Type.String()),
   parent: Type.Optional(Type.String()),
-  position: Type.Optional(CorePositionData),
+  position: Type.Optional(CorePosition),
 });
 export type CoreObjectInformation = Type.Static<typeof CoreObjectInformation>;
 export const CoreObjectData = Type.Intersect([CoreObjectInformation, CoreObjectPayload]);
@@ -31,19 +33,32 @@ export class CoreObject {
   attack?: number;
   cards: string[];
   colors: CoreColor[];
+  controller?: string;
   defense?: number;
   game: CoreGame;
   id: string;
   name: string;
   owner?: string;
   parent?: string;
-  position?: CorePositionData;
+  position?: CorePosition;
   type = CORE_OBJECT_TYPE;
   types: Set<string>;
 
   constructor(
     game: CoreGame,
-    { attack, cards, colors, defense, id, name, owner, parent, position, types }: CoreObjectOptions,
+    {
+      attack,
+      cards,
+      colors,
+      controller,
+      defense,
+      id,
+      name,
+      owner,
+      parent,
+      position,
+      types,
+    }: CoreObjectOptions,
   ) {
     this.game = game;
     this.name = name;
@@ -51,6 +66,7 @@ export class CoreObject {
     if (typeof attack === "number") this.attack = attack;
     this.cards = cards ?? [];
     this.colors = colors ?? [];
+    if (typeof controller === "string") this.controller = controller;
     if (typeof defense === "number") this.defense = defense;
     if (typeof owner === "string") this.owner = owner;
     if (typeof parent === "string") this.parent = parent;
@@ -78,6 +94,10 @@ export class CoreObject {
     return object;
   }
 
+  draw(count: number): CoreEvent | undefined {
+    if (this.isActiveCharacter()) return this.getController()?.draw(count);
+  }
+
   extract(exact = false): CoreObject[] {
     const objects = exact
       ? [new CoreObject(this.game, this.toJSON())]
@@ -95,10 +115,32 @@ export class CoreObject {
     return this.game.state.getCards(this.cards);
   }
 
+  getController(): CorePlayer | undefined {
+    return this.game.state.getPlayer(this.controller);
+  }
+
+  isActiveCharacter(): boolean {
+    return this.position?.zone === CORE_FIELD_ZONE && this.types.has(CORE_CHARACTER_CARD_TYPE);
+  }
+
   toJSON(): CoreObjectData {
-    const { attack, cards, colors, defense, id, name, owner, parent, position, type, types } = this;
+    const {
+      attack,
+      cards,
+      colors,
+      controller,
+      defense,
+      id,
+      name,
+      owner,
+      parent,
+      position,
+      type,
+      types,
+    } = this;
     const data: CoreObjectData = { cards, colors, id, name, type, types: types.values().toArray() };
     if (typeof attack === "number") data.attack = attack;
+    if (typeof controller === "string") data.controller = controller;
     if (typeof defense === "number") data.defense = defense;
     if (position) data.position = position;
     if (typeof owner === "string") data.owner = owner;
@@ -107,7 +149,7 @@ export class CoreObject {
   }
 
   use(object: CoreObject): CoreEvent | undefined {
-    if (this.position?.zone === CORE_FIELD_ZONE && this.types.has(CORE_CHARACTER_CARD_TYPE))
+    if (this.isActiveCharacter())
       return this.game.state.run(
         new CoreEvent(this.game, {
           ...CoreEventOptionsValidator.Parse(use),

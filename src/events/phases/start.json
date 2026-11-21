@@ -1,4 +1,4 @@
 {
   "name": "startPhase",
-  "resolve": [{ "type": "draw", "players": { "type": "players" }, "count": 2 }]
+  "resolve": [{ "type": "draw", "actors": { "type": "players" }, "count": 2 }]
 }

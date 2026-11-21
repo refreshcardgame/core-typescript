@@ -19,9 +19,10 @@ import mainPhase from "./events/phases/main.json" with { type: "json" };
 import startPhase from "./events/phases/start.json" with { type: "json" };
 import turn from "./events/turn.json" with { type: "json" };
 import type { CoreGame } from "./game.ts";
+import { takeRight } from "./iterator.ts";
 import type { CoreObject } from "./object.ts";
 import { CoreTypedPayload } from "./payload.ts";
-import { toPositionData, type CoreObjectIndex, type CorePlayerZone } from "./position.ts";
+import { type CoreObjectIndex, type CorePlayerZone } from "./position.ts";
 
 export const CorePlayerPayload = Type.Call(CoreTypedPayload, [CorePlayerType]);
 export type CorePlayerPayload = Type.Static<typeof CorePlayerPayload>;
@@ -74,6 +75,13 @@ export class CorePlayer {
     this.starting = starting;
   }
 
+  draw(count: number): CoreEvent | undefined {
+    if (count <= 0) return;
+    const objects = this.getTopDeck(count);
+    if (objects.length)
+      return this.game.transfer([{ objects, position: { zone: CORE_HAND_ZONE, player: this.id } }]);
+  }
+
   endPhase(): CoreEvent {
     return this.game.state.run(
       new CoreEvent(this.game, { ...CoreEventOptionsValidator.Parse(endPhase), player: this.id }),
@@ -100,6 +108,18 @@ export class CorePlayer {
     );
   }
 
+  getTopDeck(count: number, exclude?: (string | CoreObject)[]): string[] {
+    if (count <= 0) return [];
+    if (!exclude) return takeRight(this.deck, count);
+    const excludeSet = new Set(
+      exclude.map((object) => (typeof object === "string" ? object : object.id)),
+    );
+    return takeRight(
+      this.deck.filter((id) => !excludeSet.has(id)),
+      count,
+    );
+  }
+
   in(
     objects: CoreObject | CoreObject[],
     zone: CorePlayerZone,
@@ -109,7 +129,7 @@ export class CorePlayer {
 
     for (const object of objects) {
       this[zone].delete(object.id);
-      object.position = toPositionData({ player: this, zone });
+      object.position = { player: this.id, zone };
     }
 
     if (!target) {
@@ -119,7 +139,7 @@ export class CorePlayer {
       return objects.length;
     }
 
-    const node = this[zone].getNode(target.id);
+    const node = this[zone].getNode(this.game.state.getObject(target)?.id);
 
     if (!node) {
       this[zone][side === CORE_BEFORE_SIDE ? "unshiftMany" : "pushMany"](
