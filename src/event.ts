@@ -1,5 +1,5 @@
 import { DoublyLinkedList, Stack } from "data-structure-typed";
-import { capitalize, isObject } from "lodash-es";
+import { capitalize, isBoolean, isNumber, isObject, isString, isUndefined } from "lodash-es";
 import type { OverrideProperties } from "type-fest";
 import { Type } from "typebox";
 import { Compile, Validator } from "typebox/schema";
@@ -48,6 +48,7 @@ import {
   isCoreActor,
   isCoreObject,
   isCorePlayer,
+  isDefined,
   serialize,
   type CoreActor,
 } from "./type.ts";
@@ -153,7 +154,7 @@ const instructions: CoreInstructionHandlers = {
     const evaluatedActors = event.evaluate(instruction.actors, response);
     if (!Array.isArray(evaluatedActors)) return;
 
-    if (typeof instruction.each === "undefined") {
+    if (isUndefined(instruction.each)) {
       const count = Number(event.evaluate(instruction.count, response));
       return event.game.draw(
         new Map(evaluatedActors.filter(isCoreActor).map((actor) => [actor, count])),
@@ -204,7 +205,7 @@ const instructions: CoreInstructionHandlers = {
     if (!isObject(evaluatedFrom)) return;
     const evaluatedProperty = event.evaluate(property, response);
     if (
-      (typeof evaluatedProperty === "string" || typeof evaluatedProperty === "number") &&
+      (isString(evaluatedProperty) || isNumber(evaluatedProperty)) &&
       evaluatedProperty in evaluatedFrom
     )
       return event.game.state.parse(Reflect.get(evaluatedFrom, evaluatedProperty));
@@ -216,7 +217,7 @@ const instructions: CoreInstructionHandlers = {
     Number(event.evaluate(left, response)) > Number(event.evaluate(right, response)),
   if: (event, { condition, then: thenInstruction, else: elseInstruction }, response) => {
     if (event.evaluate(condition, response)) return event.evaluate(thenInstruction, response);
-    if (typeof elseInstruction !== "undefined") return event.evaluate(elseInstruction, response);
+    if (isDefined(elseInstruction)) return event.evaluate(elseInstruction, response);
   },
   internal: (event, { name }, response) => internals[name]?.(event, response),
   less: (event, { left, right }, response) =>
@@ -246,7 +247,7 @@ const instructions: CoreInstructionHandlers = {
     if (isCorePlayer(evaluated)) return evaluated[`${name}Phase`]();
   },
   player: (event, { index }, response) =>
-    typeof index === "undefined"
+    isUndefined(index)
       ? event.getPlayer()
       : event.game.state.getPlayer(Number(event.evaluate(index, response))),
   players: ({ game: { state } }) => state.getAllPlayers(),
@@ -273,7 +274,7 @@ const instructions: CoreInstructionHandlers = {
     ]?.[Number(event.evaluate(index, response))];
   },
   return: (event, { value }, response) => {
-    event.setResult(typeof value === "undefined" ? true : Boolean(event.evaluate(value, response)));
+    event.setResult(isUndefined(value) || Boolean(event.evaluate(value, response)));
   },
   round: ({ game }) => game.round(),
   sequence: (event, { instructions }, response) =>
@@ -284,7 +285,7 @@ const instructions: CoreInstructionHandlers = {
   },
   timing: (event, { name }, response) => {
     const evaluated = event.evaluate(name, response);
-    return typeof evaluated === "string" && event.timings.includes(evaluated);
+    return isString(evaluated) && event.timings.includes(evaluated);
   },
   transfer: (event, { destinations }, response) => {
     const evaluated = event.evaluate(destinations, response);
@@ -302,7 +303,7 @@ const instructions: CoreInstructionHandlers = {
     if (isCorePlayer(evaluated)) return evaluated.turn();
   },
   variable: (event, { name, set }, response) =>
-    typeof set === "undefined"
+    isUndefined(set)
       ? event.getVariable(String(event.evaluate(name, response)))
       : event.setVariable(String(event.evaluate(name, response)), event.evaluate(set, response)),
   while: (event, { condition, do: doInstruction }, response) => {
@@ -358,16 +359,16 @@ export class CoreEvent implements CoreRunner {
     this.name = name;
     this.id = id ?? this.game.state.random.generateID(this.type, name);
     this.aliases = new Set(aliases);
-    if (typeof character === "string") this.character = character;
+    if (isString(character)) this.character = character;
     this.finished = finished ?? false;
-    if (typeof parent === "string") this.parent = parent;
+    if (isString(parent)) this.parent = parent;
     this.phase = phase ?? CORE_REGISTER_EVENT_PHASE;
-    if (typeof player === "string") this.player = player;
+    if (isString(player)) this.player = player;
     this.priority = { actions, passed: new Set(passed), step: priorityStep ?? 0 };
-    if (typeof pointer === "string") this.priority.pointer = pointer;
+    if (isString(pointer)) this.priority.pointer = pointer;
     this.register = register ?? [];
     this.resolve = resolve ?? [];
-    if (typeof result === "boolean") this.result = result;
+    if (isBoolean(result)) this.result = result;
     this.step = step ?? 0;
     this.subevents = new Stack(subevents);
     this.timings = timings ?? [];
@@ -375,9 +376,7 @@ export class CoreEvent implements CoreRunner {
   }
 
   evaluate(instruction: CoreInstructionOrLiteral, response?: CoreResponse): unknown {
-    return typeof instruction === "string" ||
-      typeof instruction === "number" ||
-      typeof instruction === "boolean"
+    return isString(instruction) || isNumber(instruction) || isBoolean(instruction)
       ? instruction
       : instructions[instruction.type]?.(this, instruction as never, response);
   }
@@ -471,7 +470,7 @@ export class CoreEvent implements CoreRunner {
       return wrapResult();
     }
 
-    if (typeof this.result === "boolean") {
+    if (isBoolean(this.result)) {
       this.finished = true;
       return wrapResult(false);
     }
@@ -498,7 +497,7 @@ export class CoreEvent implements CoreRunner {
     this.step++;
     this.evaluate(instruction, response);
 
-    if (typeof this.result === "boolean") {
+    if (isBoolean(this.result)) {
       this.phase = CORE_AFTER_EVENT_PHASE;
       this.step = 0;
       return wrapResult();
@@ -520,7 +519,7 @@ export class CoreEvent implements CoreRunner {
     subevent.step++;
     this.evaluate(instruction, response);
 
-    if (typeof subevent.result === "boolean") {
+    if (isBoolean(subevent.result)) {
       this.subevents.pop();
       return wrapResult();
     }
@@ -544,7 +543,7 @@ export class CoreEvent implements CoreRunner {
   }
 
   setVariable(name: string, value?: unknown): unknown {
-    if (typeof value === "undefined") this.variables.delete(name);
+    if (isUndefined(value)) this.variables.delete(name);
     else this.variables.set(name, serialize(value));
     return value;
   }
@@ -589,12 +588,12 @@ export class CoreEvent implements CoreRunner {
       subevents: subevents.toArray(),
       variables: Object.fromEntries(variables.entries().map(([key, value]) => [key, value])),
     };
-    if (typeof character === "string") data.character = character;
-    if (typeof parent === "string") data.parent = parent;
-    if (typeof player === "string") data.player = player;
-    if (typeof pointer === "string") data.priority.pointer = pointer;
+    if (isString(character)) data.character = character;
+    if (isString(parent)) data.parent = parent;
+    if (isString(player)) data.player = player;
+    if (isString(pointer)) data.priority.pointer = pointer;
     if (request) data.request = structuredClone(request);
-    if (typeof result === "boolean") data.result = result;
+    if (isBoolean(result)) data.result = result;
     return data;
   }
 

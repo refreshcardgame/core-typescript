@@ -1,4 +1,5 @@
 import { DoublyLinkedList } from "data-structure-typed";
+import { isNumber, isString } from "lodash-es";
 import { Type } from "typebox";
 import {
   CORE_INITIAL_PLAYER_INTEGRITY,
@@ -89,7 +90,7 @@ export class CorePlayer {
   }
 
   getCharacter(index?: number): CoreObject | undefined {
-    if (typeof index === "number") return this.game.state.getObject(this.characters[index]);
+    if (isNumber(index)) return this.game.state.getObject(this.characters[index]);
   }
 
   getMainCharacter(): CoreObject | undefined {
@@ -111,9 +112,7 @@ export class CorePlayer {
   getTopDeck(count: number, exclude?: (string | CoreObject)[]): string[] {
     if (count <= 0) return [];
     if (!exclude) return takeRight(this.deck, count);
-    const excludeSet = new Set(
-      exclude.map((object) => (typeof object === "string" ? object : object.id)),
-    );
+    const excludeSet = new Set(exclude.map((object) => (isString(object) ? object : object.id)));
     return takeRight(
       this.deck.filter((id) => !excludeSet.has(id)),
       count,

@@ -1,3 +1,4 @@
+import { isNumber, isString } from "lodash-es";
 import { Type } from "typebox";
 import { Compile } from "typebox/schema";
 import { CoreColor } from "./color.ts";
@@ -50,13 +51,13 @@ export class CoreCard {
     this.game = game;
     this.name = name;
     this.id = id ?? this.game.state.random.generateID(this.type, name);
-    if (typeof attack === "number") this.attack = attack;
+    if (isNumber(attack)) this.attack = attack;
     this.colors = colors ?? [];
-    if (typeof defense === "number") this.defense = defense;
-    if (typeof object === "string") this.object = object;
-    if (typeof owner === "string") this.owner = owner;
+    if (isNumber(defense)) this.defense = defense;
+    if (isString(object)) this.object = object;
+    if (isString(owner)) this.owner = owner;
     this.types = types ?? [];
-    if (typeof usage === "string") this.usage = usage;
+    if (isString(usage)) this.usage = usage;
   }
 
   getObject(): CoreObject | undefined {
@@ -70,11 +71,11 @@ export class CoreCard {
   toJSON(): CoreCardData {
     const { attack, colors, defense, id, name, object, owner, type, types, usage } = this;
     const data: CoreCardData = { colors: colors.slice(), id, name, type, types: types.slice() };
-    if (typeof attack === "number") data.attack = attack;
-    if (typeof defense === "number") data.defense = defense;
-    if (typeof object === "string") data.object = object;
-    if (typeof owner === "string") data.owner = owner;
-    if (typeof usage === "string") data.usage = usage;
+    if (isNumber(attack)) data.attack = attack;
+    if (isNumber(defense)) data.defense = defense;
+    if (isString(object)) data.object = object;
+    if (isString(owner)) data.owner = owner;
+    if (isString(usage)) data.usage = usage;
     return data;
   }
 }

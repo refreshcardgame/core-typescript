@@ -1,3 +1,4 @@
+import { isBoolean } from "lodash-es";
 import { Type } from "typebox";
 import { CORE_OPTION_GENERIC } from "./constants/runner.ts";
 import { CoreRange } from "./math.ts";
@@ -73,5 +74,5 @@ export function validateResponse(
 }
 
 export function wrapResult(value?: boolean | CoreRequest): CoreRunnerResult {
-  return typeof value === "boolean" ? { done: true, value } : { done: false, value: value ?? {} };
+  return isBoolean(value) ? { done: true, value } : { done: false, value: value ?? {} };
 }

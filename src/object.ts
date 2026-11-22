@@ -1,3 +1,4 @@
+import { isNumber, isString } from "lodash-es";
 import { Type } from "typebox";
 import { CoreCardInformation, type CoreCard } from "./card.ts";
 import type { CoreColor } from "./color.ts";
@@ -66,16 +67,16 @@ export class CoreObject {
     this.game = game;
     this.name = name;
     this.id = id ?? this.game.state.random.generateID(this.type, name);
-    if (typeof attack === "number") this.attack = attack;
+    if (isNumber(attack)) this.attack = attack;
     this.cards = cards ?? [];
     this.colors = colors ?? [];
-    if (typeof controller === "string") this.controller = controller;
-    if (typeof defense === "number") this.defense = defense;
-    if (typeof owner === "string") this.owner = owner;
-    if (typeof parent === "string") this.parent = parent;
+    if (isString(controller)) this.controller = controller;
+    if (isNumber(defense)) this.defense = defense;
+    if (isString(owner)) this.owner = owner;
+    if (isString(parent)) this.parent = parent;
     if (position) this.position = position;
     this.types = new Set(types);
-    if (typeof usage === "string") this.usage = usage;
+    if (isString(usage)) this.usage = usage;
   }
 
   static from(
@@ -90,9 +91,9 @@ export class CoreObject {
       name,
       types: types?.slice() ?? [],
     };
-    if (typeof attack === "number") options.attack = attack;
-    if (typeof defense === "number") options.defense = defense;
-    if (typeof owner === "string") options.owner = owner;
+    if (isNumber(attack)) options.attack = attack;
+    if (isNumber(defense)) options.defense = defense;
+    if (isString(owner)) options.owner = owner;
     const object = new CoreObject(game, options);
     card.object = object.id;
     return object;
@@ -144,13 +145,13 @@ export class CoreObject {
       usage,
     } = this;
     const data: CoreObjectData = { cards, colors, id, name, type, types: types.values().toArray() };
-    if (typeof attack === "number") data.attack = attack;
-    if (typeof controller === "string") data.controller = controller;
-    if (typeof defense === "number") data.defense = defense;
+    if (isNumber(attack)) data.attack = attack;
+    if (isString(controller)) data.controller = controller;
+    if (isNumber(defense)) data.defense = defense;
     if (position) data.position = position;
-    if (typeof owner === "string") data.owner = owner;
-    if (typeof parent === "string") data.parent = parent;
-    if (typeof usage === "string") data.usage = usage;
+    if (isString(owner)) data.owner = owner;
+    if (isString(parent)) data.parent = parent;
+    if (isString(usage)) data.usage = usage;
     return data;
   }
 

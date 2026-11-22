@@ -1,5 +1,5 @@
 import { DoublyLinkedList, Stack } from "data-structure-typed";
-import { capitalize } from "lodash-es";
+import { capitalize, isNumber, isString } from "lodash-es";
 import { Type } from "typebox";
 import { CoreCard, CoreCardData, CoreCardOptions } from "./card.ts";
 import { CORE_TURN_EVENT_NAME } from "./constants/event.ts";
@@ -137,7 +137,7 @@ export class CoreState {
   }
 
   getCard(id?: string): CoreCard | undefined {
-    if (typeof id === "string") return this.cards.get(id);
+    if (isString(id)) return this.cards.get(id);
   }
 
   getCards(ids: string[] = []): CoreCard[] {
@@ -145,13 +145,13 @@ export class CoreState {
   }
 
   getCurrentEvent(name?: string): CoreEvent | undefined {
-    return typeof name === "string"
+    return isString(name)
       ? this.getEvents(this.stack.elements).findLast(({ name: eventName }) => eventName === name)
       : this.getEvent(this.stack.peek());
   }
 
   getEvent(id?: string): CoreEvent | undefined {
-    if (typeof id === "string") return this.events.get(id);
+    if (isString(id)) return this.events.get(id);
   }
 
   getEvents(ids: string[] = []): CoreEvent[] {
@@ -163,7 +163,7 @@ export class CoreState {
   }
 
   getObject(id?: string): CoreObject | undefined {
-    if (typeof id === "string") return this.objects.get(id);
+    if (isString(id)) return this.objects.get(id);
   }
 
   getObjects(ids: string[] = []): CoreObject[] {
@@ -171,8 +171,8 @@ export class CoreState {
   }
 
   getPlayer(idOrOrdinal?: string | number): CorePlayer | undefined {
-    if (typeof idOrOrdinal === "number") return this.getPlayer(this.order.at(idOrOrdinal));
-    if (typeof idOrOrdinal === "string") return this.players.get(idOrOrdinal);
+    if (isNumber(idOrOrdinal)) return this.getPlayer(this.order.at(idOrOrdinal));
+    if (isString(idOrOrdinal)) return this.players.get(idOrOrdinal);
   }
 
   getPlayers(idsOrOrdinals: (string | number)[] = []): CorePlayer[] {
@@ -189,7 +189,7 @@ export class CoreState {
 
   getStartingPointer(): CorePlayer | undefined {
     const id = this.order.head?.value;
-    if (id) return this.players.get(id);
+    if (isString(id)) return this.players.get(id);
   }
 
   in(
@@ -371,7 +371,7 @@ export class CoreState {
     const { id } = event;
     this.events.set(id, event);
     const parent = this.stack.peek();
-    if (typeof parent === "string") event.parent = parent;
+    if (isString(parent)) event.parent = parent;
     this.stack.push(id);
     return event;
   }
