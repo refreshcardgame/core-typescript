@@ -119,7 +119,41 @@ export class CorePlayer {
     );
   }
 
-  in(
+  mainPhase(): CoreEvent {
+    return this.game.state.run(
+      new CoreEvent(this.game, { ...CoreEventOptionsValidator.Parse(mainPhase), player: this.id }),
+    );
+  }
+
+  startPhase(): CoreEvent {
+    return this.game.state.run(
+      new CoreEvent(this.game, { ...CoreEventOptionsValidator.Parse(startPhase), player: this.id }),
+    );
+  }
+
+  turn(): CoreEvent {
+    return this.game.state.run(
+      new CoreEvent(this.game, { ...CoreEventOptionsValidator.Parse(turn), player: this.id }),
+    );
+  }
+
+  toJSON(): CorePlayerData {
+    const { characters, deck, extra, hand, id, integrity, recycle, starting, type } = this;
+    const data: CorePlayerData = {
+      characters: characters.slice(),
+      deck: deck.toArray(),
+      extra: extra.toArray(),
+      hand: hand.toArray(),
+      id,
+      integrity,
+      recycle: recycle.toArray(),
+      starting: structuredClone(starting),
+      type,
+    };
+    return data;
+  }
+
+  transferIn(
     objects: CoreObject | CoreObject[],
     zone: CorePlayerZone,
     { side, target }: CoreObjectIndex = { side: CORE_AFTER_SIDE },
@@ -159,13 +193,7 @@ export class CorePlayer {
     return objects.length;
   }
 
-  mainPhase(): CoreEvent {
-    return this.game.state.run(
-      new CoreEvent(this.game, { ...CoreEventOptionsValidator.Parse(mainPhase), player: this.id }),
-    );
-  }
-
-  out(objects: CoreObject | CoreObject[]): number {
+  transferOut(objects: CoreObject | CoreObject[]): number {
     if (!Array.isArray(objects)) objects = [objects];
     let count = 0;
 
@@ -182,33 +210,5 @@ export class CorePlayer {
     }
 
     return count;
-  }
-
-  startPhase(): CoreEvent {
-    return this.game.state.run(
-      new CoreEvent(this.game, { ...CoreEventOptionsValidator.Parse(startPhase), player: this.id }),
-    );
-  }
-
-  turn(): CoreEvent {
-    return this.game.state.run(
-      new CoreEvent(this.game, { ...CoreEventOptionsValidator.Parse(turn), player: this.id }),
-    );
-  }
-
-  toJSON(): CorePlayerData {
-    const { characters, deck, extra, hand, id, integrity, recycle, starting, type } = this;
-    const data: CorePlayerData = {
-      characters: characters.slice(),
-      deck: deck.toArray(),
-      extra: extra.toArray(),
-      hand: hand.toArray(),
-      id,
-      integrity,
-      recycle: recycle.toArray(),
-      starting: structuredClone(starting),
-      type,
-    };
-    return data;
   }
 }

@@ -96,7 +96,7 @@ export class CoreGame implements CoreRunner {
       this.state.random.toShuffled(player.starting.deck).forEach((name, index) => {
         const options = this.definition.cards.get(name);
         if (options)
-          player.in(
+          player.transferIn(
             this.state.setObject(CoreObject.from(this.state.setCard(new CoreCard(this, options)))),
             index < player.starting.deck.length - 1 ? CORE_DECK_ZONE : CORE_HAND_ZONE,
           );
@@ -110,14 +110,14 @@ export class CoreGame implements CoreRunner {
         );
 
         if (!player.starting.characters.includes(index)) {
-          player.in(object, CORE_EXTRA_ZONE);
+          player.transferIn(object, CORE_EXTRA_ZONE);
           return;
         }
 
         if (this.state.dimensions === 2) {
           /** @todo */
         } else {
-          this.state.inField(object, {
+          this.state.transferInField(object, {
             coordinates: new CoreTuple(this.state.field.size).toString(),
             direction: CORE_NORTH_CARDINAL,
           });

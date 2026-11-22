@@ -31,10 +31,18 @@ void suite("CoreState.addField", () => {
     game.state.setObject(c);
     game.state.setObject(d);
 
-    game.state.inField(a, { coordinates, direction: "north" });
-    game.state.inField(b, { coordinates, direction: "north" }, { side: "after" });
-    game.state.inField(c, { coordinates, direction: "north" }, { side: "before", target: a });
-    game.state.inField(d, { coordinates, direction: "north" }, { side: "after", target: a });
+    game.state.transferInField(a, { coordinates, direction: "north" });
+    game.state.transferInField(b, { coordinates, direction: "north" }, { side: "after" });
+    game.state.transferInField(
+      c,
+      { coordinates, direction: "north" },
+      { side: "before", target: a },
+    );
+    game.state.transferInField(
+      d,
+      { coordinates, direction: "north" },
+      { side: "after", target: a },
+    );
 
     assert.deepEqual(
       game.state.getField(coordinates).map(({ id }) => id),

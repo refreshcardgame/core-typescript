@@ -192,175 +192,6 @@ export class CoreState {
     if (isString(id)) return this.players.get(id);
   }
 
-  in(
-    objects: CoreObject | CoreObject[],
-    position: CorePosition,
-    index: CoreObjectIndex = { side: CORE_AFTER_SIDE },
-  ): number {
-    if (!Array.isArray(objects)) objects = [objects];
-    const zone = position?.zone;
-    if (!zone) return 0;
-
-    switch (zone) {
-      case CORE_BUFFER_ZONE:
-        return this.inBuffer(objects);
-
-      case CORE_FIELD_ZONE:
-        return this.inField(objects, position, index);
-
-      case CORE_VOID_ZONE:
-        return this.inVoid(objects);
-
-      default:
-        return this.getPlayer(position.player)?.in(objects, position.zone, index) ?? 0;
-    }
-  }
-
-  inBuffer(objects: CoreObject | CoreObject[]): number {
-    if (!Array.isArray(objects)) objects = [objects];
-    let count = 0;
-
-    for (const object of objects) {
-      if (object.position?.zone === CORE_BUFFER_ZONE || this.buffer.has(object.id)) continue;
-      object.position = { zone: CORE_BUFFER_ZONE };
-      this.buffer.add(object.id);
-      count++;
-    }
-
-    return count;
-  }
-
-  inField(
-    objects: CoreObject | CoreObject[],
-    { coordinates, direction }: CoreFieldLocation,
-    { side, target }: CoreObjectIndex = { side: CORE_AFTER_SIDE },
-  ): number {
-    if (CoreTuple.from(coordinates).getDimensions() !== this.dimensions) return 0;
-    if (!Array.isArray(objects)) objects = [objects];
-
-    for (const object of objects) {
-      object.position = { coordinates, direction, zone: CORE_FIELD_ZONE };
-    }
-
-    const fieldObjects = this.field.get(coordinates);
-
-    if (!fieldObjects) {
-      this.field.set(coordinates, new DoublyLinkedList(objects.map(({ id }) => id)));
-      return objects.length;
-    }
-
-    for (const object of objects) {
-      fieldObjects.delete(object.id);
-    }
-
-    if (!target) {
-      fieldObjects[`${side === CORE_BEFORE_SIDE ? "unshift" : "push"}Many`](
-        objects.map(({ id }) => id),
-      );
-      return objects.length;
-    }
-
-    const node = fieldObjects.getNode(this.getObject(target)?.id);
-
-    if (!node) {
-      fieldObjects[`${side === CORE_BEFORE_SIDE ? "unshift" : "push"}Many`](
-        objects.map(({ id }) => id),
-      );
-      return objects.length;
-    }
-
-    if (side === CORE_BEFORE_SIDE)
-      for (const { id } of objects) {
-        fieldObjects.addBefore(node, id);
-      }
-    else
-      for (const { id } of objects.toReversed()) {
-        fieldObjects.addAfter(node, id);
-      }
-
-    return objects.length;
-  }
-
-  inVoid(objects: CoreObject | CoreObject[]): number {
-    if (!Array.isArray(objects)) objects = [objects];
-    let count = 0;
-
-    for (const object of objects) {
-      if (object.position?.zone === CORE_VOID_ZONE || this.void.has(object.id)) continue;
-      object.position = { zone: CORE_VOID_ZONE };
-      this.void.add(object.id);
-      count++;
-    }
-
-    return count;
-  }
-
-  out(objects: CoreObject[] | CoreObject): number {
-    if (!Array.isArray(objects)) objects = [objects];
-    let count = 0;
-
-    for (const object of objects) {
-      const zone = object.position?.zone;
-      if (!zone) continue;
-
-      switch (zone) {
-        case CORE_BUFFER_ZONE:
-        case CORE_FIELD_ZONE:
-        case CORE_VOID_ZONE:
-          count += this[`out${capitalize(zone)}`](object);
-          break;
-
-        default:
-          count += this.getPlayer(object.position?.player)?.out(object) ?? 0;
-          break;
-      }
-    }
-
-    return count;
-  }
-
-  outBuffer(objects: CoreObject[] | CoreObject): number {
-    if (!Array.isArray(objects)) objects = [objects];
-    let count = 0;
-
-    for (const object of objects) {
-      if (object.position?.zone !== CORE_BUFFER_ZONE || !this.buffer.delete(object.id)) continue;
-      delete object.position;
-      count++;
-    }
-
-    return count;
-  }
-
-  outField(objects: CoreObject[] | CoreObject): number {
-    if (!Array.isArray(objects)) objects = [objects];
-    let count = 0;
-
-    for (const object of objects) {
-      if (object.position?.zone !== CORE_FIELD_ZONE) continue;
-      const fieldObjects = this.field.get(object.position.coordinates);
-      if (!fieldObjects || !fieldObjects.delete(object.id)) continue;
-      if (fieldObjects.isEmpty()) this.field.delete(object.position.coordinates);
-      delete object.position;
-      count++;
-    }
-
-    return count;
-  }
-
-  outVoid(objects: CoreObject[] | CoreObject): number {
-    if (!Array.isArray(objects)) objects = [objects];
-    let count = 0;
-
-    for (const object of objects) {
-      if (object.position?.zone !== CORE_VOID_ZONE || !this.void.delete(object.id)) continue;
-      delete object.position;
-      count++;
-    }
-
-    return count;
-  }
-
   parse(value: unknown): unknown {
     if (isObtainablePayload(value)) return this.get(value);
     if (Array.isArray(value)) return value.map((v) => this.parse(v));
@@ -437,9 +268,9 @@ export class CoreState {
     const notSamePosition = objects.filter(
       ({ position }) => !isSamePosition(position, destination),
     );
-    this.out(notSamePosition);
+    this.transferOut(notSamePosition);
     const out = new Set(notSamePosition);
-    return this.in(
+    return this.transferIn(
       objects.flatMap((object) =>
         out.has(object) && object.position?.zone !== destination.zone
           ? this.setObjects(object.extract())
@@ -448,5 +279,174 @@ export class CoreState {
       destination,
       index,
     );
+  }
+
+  transferIn(
+    objects: CoreObject | CoreObject[],
+    position: CorePosition,
+    index: CoreObjectIndex = { side: CORE_AFTER_SIDE },
+  ): number {
+    if (!Array.isArray(objects)) objects = [objects];
+    const zone = position?.zone;
+    if (!zone) return 0;
+
+    switch (zone) {
+      case CORE_BUFFER_ZONE:
+        return this.transferInBuffer(objects);
+
+      case CORE_FIELD_ZONE:
+        return this.transferInField(objects, position, index);
+
+      case CORE_VOID_ZONE:
+        return this.transferInVoid(objects);
+
+      default:
+        return this.getPlayer(position.player)?.transferIn(objects, position.zone, index) ?? 0;
+    }
+  }
+
+  transferInBuffer(objects: CoreObject | CoreObject[]): number {
+    if (!Array.isArray(objects)) objects = [objects];
+    let count = 0;
+
+    for (const object of objects) {
+      if (object.position?.zone === CORE_BUFFER_ZONE || this.buffer.has(object.id)) continue;
+      object.position = { zone: CORE_BUFFER_ZONE };
+      this.buffer.add(object.id);
+      count++;
+    }
+
+    return count;
+  }
+
+  transferInField(
+    objects: CoreObject | CoreObject[],
+    { coordinates, direction }: CoreFieldLocation,
+    { side, target }: CoreObjectIndex = { side: CORE_AFTER_SIDE },
+  ): number {
+    if (CoreTuple.from(coordinates).getDimensions() !== this.dimensions) return 0;
+    if (!Array.isArray(objects)) objects = [objects];
+
+    for (const object of objects) {
+      object.position = { coordinates, direction, zone: CORE_FIELD_ZONE };
+    }
+
+    const fieldObjects = this.field.get(coordinates);
+
+    if (!fieldObjects) {
+      this.field.set(coordinates, new DoublyLinkedList(objects.map(({ id }) => id)));
+      return objects.length;
+    }
+
+    for (const object of objects) {
+      fieldObjects.delete(object.id);
+    }
+
+    if (!target) {
+      fieldObjects[`${side === CORE_BEFORE_SIDE ? "unshift" : "push"}Many`](
+        objects.map(({ id }) => id),
+      );
+      return objects.length;
+    }
+
+    const node = fieldObjects.getNode(this.getObject(target)?.id);
+
+    if (!node) {
+      fieldObjects[`${side === CORE_BEFORE_SIDE ? "unshift" : "push"}Many`](
+        objects.map(({ id }) => id),
+      );
+      return objects.length;
+    }
+
+    if (side === CORE_BEFORE_SIDE)
+      for (const { id } of objects) {
+        fieldObjects.addBefore(node, id);
+      }
+    else
+      for (const { id } of objects.toReversed()) {
+        fieldObjects.addAfter(node, id);
+      }
+
+    return objects.length;
+  }
+
+  transferInVoid(objects: CoreObject | CoreObject[]): number {
+    if (!Array.isArray(objects)) objects = [objects];
+    let count = 0;
+
+    for (const object of objects) {
+      if (object.position?.zone === CORE_VOID_ZONE || this.void.has(object.id)) continue;
+      object.position = { zone: CORE_VOID_ZONE };
+      this.void.add(object.id);
+      count++;
+    }
+
+    return count;
+  }
+
+  transferOut(objects: CoreObject[] | CoreObject): number {
+    if (!Array.isArray(objects)) objects = [objects];
+    let count = 0;
+
+    for (const object of objects) {
+      const zone = object.position?.zone;
+      if (!zone) continue;
+
+      switch (zone) {
+        case CORE_BUFFER_ZONE:
+        case CORE_FIELD_ZONE:
+        case CORE_VOID_ZONE:
+          count += this[`transferOut${capitalize(zone)}`](object);
+          break;
+
+        default:
+          count += this.getPlayer(object.position?.player)?.transferOut(object) ?? 0;
+          break;
+      }
+    }
+
+    return count;
+  }
+
+  transferOutBuffer(objects: CoreObject[] | CoreObject): number {
+    if (!Array.isArray(objects)) objects = [objects];
+    let count = 0;
+
+    for (const object of objects) {
+      if (object.position?.zone !== CORE_BUFFER_ZONE || !this.buffer.delete(object.id)) continue;
+      delete object.position;
+      count++;
+    }
+
+    return count;
+  }
+
+  transferOutField(objects: CoreObject[] | CoreObject): number {
+    if (!Array.isArray(objects)) objects = [objects];
+    let count = 0;
+
+    for (const object of objects) {
+      if (object.position?.zone !== CORE_FIELD_ZONE) continue;
+      const fieldObjects = this.field.get(object.position.coordinates);
+      if (!fieldObjects || !fieldObjects.delete(object.id)) continue;
+      if (fieldObjects.isEmpty()) this.field.delete(object.position.coordinates);
+      delete object.position;
+      count++;
+    }
+
+    return count;
+  }
+
+  transferOutVoid(objects: CoreObject[] | CoreObject): number {
+    if (!Array.isArray(objects)) objects = [objects];
+    let count = 0;
+
+    for (const object of objects) {
+      if (object.position?.zone !== CORE_VOID_ZONE || !this.void.delete(object.id)) continue;
+      delete object.position;
+      count++;
+    }
+
+    return count;
   }
 }
