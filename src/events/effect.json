@@ -1,0 +1,5 @@
+{
+  "name": "effect",
+  "register": [],
+  "resolve": [{ "type": "internal", "name": "output" }]
+}

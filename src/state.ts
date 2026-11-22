@@ -15,7 +15,7 @@ import type { CoreGame } from "./game.ts";
 import { toRotated } from "./iterator.ts";
 import { CoreTuple } from "./math.ts";
 import { CoreObject, CoreObjectData, CoreObjectOptions } from "./object.ts";
-import { isObtainablePayload, type CoreObtainable, type CoreTypedPayload } from "./payload.ts";
+import type { CoreObtainable, CoreTypedPayload } from "./payload.ts";
 import { CorePlayer, CorePlayerData, CorePlayerOptions } from "./player.ts";
 import {
   CoreFieldLocation,
@@ -24,6 +24,7 @@ import {
   type CorePosition,
 } from "./position.ts";
 import { CoreRandom, CoreRandomData, CoreRandomOptions } from "./random.ts";
+import { isDefined, isObtainablePayload } from "./type.ts";
 
 export const CoreStateData = Type.Object({
   buffer: Type.Array(Type.String()),
@@ -140,7 +141,7 @@ export class CoreState {
   }
 
   getCards(ids: string[] = []): CoreCard[] {
-    return ids.map((id) => this.getCard(id)).filter((card) => !!card);
+    return ids.map((id) => this.getCard(id)).filter(isDefined);
   }
 
   getCurrentEvent(name?: string): CoreEvent | undefined {
@@ -154,7 +155,7 @@ export class CoreState {
   }
 
   getEvents(ids: string[] = []): CoreEvent[] {
-    return ids.map((id) => this.getEvent(id)).filter((event) => !!event);
+    return ids.map((id) => this.getEvent(id)).filter(isDefined);
   }
 
   getField(coordinates: CoreTuple): CoreObject[] {
@@ -166,7 +167,7 @@ export class CoreState {
   }
 
   getObjects(ids: string[] = []): CoreObject[] {
-    return ids.map((id) => this.getObject(id)).filter((object) => !!object);
+    return ids.map((id) => this.getObject(id)).filter(isDefined);
   }
 
   getPlayer(idOrOrdinal?: string | number): CorePlayer | undefined {
@@ -175,9 +176,7 @@ export class CoreState {
   }
 
   getPlayers(idsOrOrdinals: (string | number)[] = []): CorePlayer[] {
-    return idsOrOrdinals
-      .map((idOrOrdinal) => this.getPlayer(idOrOrdinal))
-      .filter((player) => !!player);
+    return idsOrOrdinals.map((idOrOrdinal) => this.getPlayer(idOrOrdinal)).filter(isDefined);
   }
 
   getTurnPointer(): CorePlayer | undefined {

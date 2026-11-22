@@ -1,3 +1,4 @@
+import { isString } from "lodash-es";
 import type { CoreCardOptions } from "./card.ts";
 import basicCharacter from "./cards/basic-character.json" with { type: "json" };
 import type { CoreEffectOptions } from "./effect.ts";
@@ -25,5 +26,13 @@ export class CoreDefinition {
   defineEffect(options: CoreEffectOptions): CoreEffectOptions {
     this.effects.set(options.name, options);
     return options;
+  }
+
+  getCardDefinition(name?: string): CoreCardOptions | undefined {
+    if (isString(name)) return this.cards.get(name);
+  }
+
+  getEffectDefinition(name?: string): CoreEffectOptions | undefined {
+    if (isString(name)) return this.effects.get(name);
   }
 }

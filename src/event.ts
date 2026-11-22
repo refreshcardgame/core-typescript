@@ -12,6 +12,8 @@ import {
   CORE_RESOLVE_EVENT_PHASE,
   CORE_ROTATE_ACTION,
   CORE_SIMPLE_BASIC_ACTIONS,
+  CORE_SKILL_EFFECT_TYPE,
+  CORE_USAGE_EFFECT_TYPE,
   CoreAfterPhase,
   CoreBeforePhase,
   CoreEventType,
@@ -22,8 +24,9 @@ import type { CoreGame } from "./game.ts";
 import {
   CoreInstruction,
   CoreInstructionOrLiteral,
+  isInstruction,
   type CoreInstructionHandlers,
-  type CoreInternals,
+  type CoreInternalHandlers,
 } from "./instruction.ts";
 import { toRotated } from "./iterator.ts";
 import { CoreTypedPayload } from "./payload.ts";
@@ -40,7 +43,14 @@ import {
   type CoreRunner,
   type CoreRunnerResult,
 } from "./runner.ts";
-import { CoreNamed, isCoreActor, isCorePlayer, serialize, type CoreActor } from "./type.ts";
+import {
+  CoreNamed,
+  isCoreActor,
+  isCoreObject,
+  isCorePlayer,
+  serialize,
+  type CoreActor,
+} from "./type.ts";
 
 export const CoreEventPayload = Type.Call(CoreTypedPayload, [CoreEventType]);
 export type CoreEventPayload = Type.Static<typeof CoreEventPayload>;
@@ -96,22 +106,37 @@ export const CoreEventOptionsValidator: Validator<typeof CoreEventOptions> =
   Compile(CoreEventOptions);
 export const basicActions = [CORE_ROTATE_ACTION];
 
-const internals: CoreInternals = {
-  transfer: [
-    (event) => {
-      const destinations = event.getVariable("destinations");
-      if (!Array.isArray(destinations)) return 0;
-      let count = 0;
+const internals: CoreInternalHandlers = {
+  output: (event) => {
+    const object = event.getVariable("object");
+    if (!isCoreObject(object)) return false;
+    const type = event.getVariable("type");
 
-      for (const { objects, position, index } of destinations.filter(isDestination)) {
-        count += event.game.state.transfer(event.game.state.getObjects(objects), position, index);
+    switch (type) {
+      case CORE_SKILL_EFFECT_TYPE:
+        // Handle skill effect type
+        break;
+
+      case CORE_USAGE_EFFECT_TYPE: {
+        const output = event.game.definition.getEffectDefinition(object.usage)?.output;
+        if (output) event.runSubevent(output);
+        break;
       }
+    }
+  },
+  transfer: (event) => {
+    const destinations = event.getVariable("destinations");
+    if (!Array.isArray(destinations)) return 0;
+    let count = 0;
 
-      return count;
-    },
-  ],
+    for (const { objects, position, index } of destinations.filter(isDestination)) {
+      count += event.game.state.transfer(event.game.state.getObjects(objects), position, index);
+    }
+
+    return count;
+  },
 };
-const handlers: CoreInstructionHandlers = {
+const instructions: CoreInstructionHandlers = {
   add: (event, { left, right }, response) =>
     Number(event.evaluate(left, response)) + Number(event.evaluate(right, response)),
   and: (event, { left, right }, response) =>
@@ -193,7 +218,7 @@ const handlers: CoreInstructionHandlers = {
     if (event.evaluate(condition, response)) return event.evaluate(thenInstruction, response);
     if (typeof elseInstruction !== "undefined") return event.evaluate(elseInstruction, response);
   },
-  internal: (event, { name }, response) => internals[name]?.[event.getStep()]?.(event, response),
+  internal: (event, { name }, response) => internals[name]?.(event, response),
   less: (event, { left, right }, response) =>
     Number(event.evaluate(left, response)) < Number(event.evaluate(right, response)),
   map: (event, { each, of, to }, response) => {
@@ -253,6 +278,10 @@ const handlers: CoreInstructionHandlers = {
   round: ({ game }) => game.round(),
   sequence: (event, { instructions }, response) =>
     instructions.reduce<unknown>((_, instruction) => event.evaluate(instruction, response), void 0),
+  subevent: (event, { instructions }, response) => {
+    const evaluated = event.evaluate(instructions, response);
+    if (Array.isArray(evaluated)) event.runSubevent(evaluated.filter(isInstruction));
+  },
   timing: (event, { name }, response) => {
     const evaluated = event.evaluate(name, response);
     return typeof evaluated === "string" && event.timings.includes(evaluated);
@@ -350,7 +379,7 @@ export class CoreEvent implements CoreRunner {
       typeof instruction === "number" ||
       typeof instruction === "boolean"
       ? instruction
-      : handlers[instruction.type]?.(this, instruction as never, response);
+      : instructions[instruction.type]?.(this, instruction as never, response);
   }
 
   getPlayer(): CorePlayer | undefined {
@@ -497,6 +526,11 @@ export class CoreEvent implements CoreRunner {
     }
 
     return wrapResult(this.request);
+  }
+
+  runSubevent(instructions: CoreInstruction[]): this {
+    if (instructions.length) this.subevents.push({ instructions, step: 0 });
+    return this;
   }
 
   setResult(result: boolean): this {

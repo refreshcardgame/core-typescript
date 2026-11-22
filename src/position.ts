@@ -67,12 +67,12 @@ export const CoreDestination = Type.Object({
 });
 export type CoreDestination = Type.Static<typeof CoreDestination>;
 
-export function isDestination(data: unknown): data is CoreDestination {
-  return Value.Check(CoreDestination, data);
+export function isDestination(value: unknown): value is CoreDestination {
+  return Value.Check(CoreDestination, value);
 }
 
-export function isPosition(data: unknown): data is CorePosition {
-  return Value.Check(CorePosition, data);
+export function isPosition(value: unknown): value is CorePosition {
+  return Value.Check(CorePosition, value);
 }
 
 export function isSamePosition(a?: CorePosition, b?: CorePosition): boolean {

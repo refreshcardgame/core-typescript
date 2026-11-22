@@ -26,12 +26,16 @@ export const CORE_RESPONSE_INSTRUCTION_TYPE = "response" as const;
 export const CORE_RETURN_INSTRUCTION_TYPE = "return" as const;
 export const CORE_ROUND_INSTRUCTION_TYPE = "round" as const;
 export const CORE_SEQUENCE_INSTRUCTION_TYPE = "sequence" as const;
+export const CORE_SUBEVENT_INSTRUCTION_TYPE = "subevent" as const;
 export const CORE_TIMING_INSTRUCTION_TYPE = "timing" as const;
 export const CORE_TRANSFER_INSTRUCTION_TYPE = "transfer" as const;
 export const CORE_TRIGGER_INSTRUCTION_TYPE = "trigger" as const;
 export const CORE_TURN_INSTRUCTION_TYPE = "turn" as const;
 export const CORE_VARIABLE_INSTRUCTION_TYPE = "variable" as const;
 export const CORE_WHILE_INSTRUCTION_TYPE = "while" as const;
+
+export const CORE_OUTPUT_INTERNAL_NAME = "output" as const;
+export const CORE_TRANSFER_INTERNAL_NAME = "transfer" as const;
 
 export const CORE_END_PHASE_NAME = "end" as const;
 export const CORE_MAIN_PHASE_NAME = "main" as const;
@@ -89,6 +93,8 @@ export const CoreRoundInstructionType = Type.Literal(CORE_ROUND_INSTRUCTION_TYPE
 export type CoreRoundInstructionType = Type.Static<typeof CoreRoundInstructionType>;
 export const CoreSequenceInstructionType = Type.Literal(CORE_SEQUENCE_INSTRUCTION_TYPE);
 export type CoreSequenceInstructionType = Type.Static<typeof CoreSequenceInstructionType>;
+export const CoreSubeventInstructionType = Type.Literal(CORE_SUBEVENT_INSTRUCTION_TYPE);
+export type CoreSubeventInstructionType = Type.Static<typeof CoreSubeventInstructionType>;
 export const CoreTimingInstructionType = Type.Literal(CORE_TIMING_INSTRUCTION_TYPE);
 export type CoreTimingInstructionType = Type.Static<typeof CoreTimingInstructionType>;
 export const CoreTransferInstructionType = Type.Literal(CORE_TRANSFER_INSTRUCTION_TYPE);
@@ -101,6 +107,11 @@ export const CoreVariableInstructionType = Type.Literal(CORE_VARIABLE_INSTRUCTIO
 export type CoreVariableInstructionType = Type.Static<typeof CoreVariableInstructionType>;
 export const CoreWhileInstructionType = Type.Literal(CORE_WHILE_INSTRUCTION_TYPE);
 export type CoreWhileInstructionType = Type.Static<typeof CoreWhileInstructionType>;
+
+export const CoreOutputInternalName = Type.Literal(CORE_OUTPUT_INTERNAL_NAME);
+export type CoreOutputInternalName = Type.Static<typeof CoreOutputInternalName>;
+export const CoreTransferInternalName = Type.Literal(CORE_TRANSFER_INTERNAL_NAME);
+export type CoreTransferInternalName = Type.Static<typeof CoreTransferInternalName>;
 
 export const CoreEndPhaseName = Type.Literal(CORE_END_PHASE_NAME);
 export type CoreEndPhaseName = Type.Static<typeof CoreEndPhaseName>;

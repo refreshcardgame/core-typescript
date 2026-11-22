@@ -1,4 +1,5 @@
 import { Type } from "typebox";
+import { Value } from "typebox/value";
 import {
   CoreAddInstructionType,
   CoreAndInstructionType,
@@ -19,6 +20,7 @@ import {
   CoreNotEqualInstructionType,
   CoreNotInstructionType,
   CoreOrInstructionType,
+  CoreOutputInternalName,
   CorePhaseInstructionType,
   CorePlayerInstructionType,
   CorePlayersInstructionType,
@@ -28,8 +30,10 @@ import {
   CoreRoundInstructionType,
   CoreSequenceInstructionType,
   CoreStartPhaseName,
+  CoreSubeventInstructionType,
   CoreTimingInstructionType,
   CoreTransferInstructionType,
+  CoreTransferInternalName,
   CoreTriggerInstructionType,
   CoreTurnInstructionType,
   CoreVariableInstructionType,
@@ -40,8 +44,8 @@ import type { CoreEvent } from "./event.ts";
 import { CoreGenericRequest, type CoreResponse } from "./runner.ts";
 import { CoreTyped } from "./type.ts";
 
-const CoreInternalInstructionName = Type.Union([Type.Literal("transfer")]);
-type CoreInternalInstructionName = Type.Static<typeof CoreInternalInstructionName>;
+const CoreInternalName = Type.Union([CoreOutputInternalName, CoreTransferInternalName]);
+type CoreInternalName = Type.Static<typeof CoreInternalName>;
 const CoreCyclicInstructionRef = Type.Ref("CoreCyclicInstruction");
 const CoreCyclicInstructionOrLiteralRef = Type.Ref("CoreCyclicInstructionOrLiteral");
 const CoreInstructionDefs = {
@@ -103,7 +107,7 @@ const CoreInstructionDefs = {
   }),
   CoreCyclicInternalInstruction: Type.Interface(
     [Type.Call(CoreTyped, [CoreInternalInstructionType])],
-    { name: CoreInternalInstructionName },
+    { name: CoreInternalName },
   ),
   CoreCyclicLessInstruction: Type.Interface([Type.Call(CoreTyped, [CoreLessInstructionType])], {
     left: CoreCyclicInstructionOrLiteralRef,
@@ -168,6 +172,10 @@ const CoreInstructionDefs = {
     [Type.Call(CoreTyped, [CoreSequenceInstructionType])],
     { instructions: Type.Array(CoreCyclicInstructionOrLiteralRef) },
   ),
+  CoreCyclicSubeventInstruction: Type.Interface(
+    [Type.Call(CoreTyped, [CoreSubeventInstructionType])],
+    { instructions: CoreCyclicInstructionRef },
+  ),
   CoreCyclicTimingInstruction: Type.Interface([Type.Call(CoreTyped, [CoreTimingInstructionType])], {
     name: CoreCyclicInstructionOrLiteralRef,
   }),
@@ -220,6 +228,7 @@ const CoreInstructionDefs = {
     Type.Ref("CoreCyclicReturnInstruction"),
     Type.Ref("CoreCyclicRoundInstruction"),
     Type.Ref("CoreCyclicSequenceInstruction"),
+    Type.Ref("CoreCyclicSubeventInstruction"),
     Type.Ref("CoreCyclicTimingInstruction"),
     Type.Ref("CoreCyclicTransferInstruction"),
     Type.Ref("CoreCyclicTriggerInstruction"),
@@ -242,8 +251,8 @@ export const CoreInstructionOrLiteral = Type.Cyclic(
   "CoreCyclicInstructionOrLiteral",
 );
 export type CoreInstructionOrLiteral = Type.Static<typeof CoreInstructionOrLiteral>;
-type CoreInternalInstruction = (event: CoreEvent, response?: CoreResponse) => unknown;
-export type CoreInternals = Record<CoreInternalInstructionName, CoreInternalInstruction[]>;
+type CoreInternalHandler = (event: CoreEvent, response?: CoreResponse) => unknown;
+export type CoreInternalHandlers = Record<CoreInternalName, CoreInternalHandler>;
 type CoreInstructionHandler<TInstruction extends CoreInstruction> = (
   event: CoreEvent,
   instruction: TInstruction,
@@ -252,3 +261,7 @@ type CoreInstructionHandler<TInstruction extends CoreInstruction> = (
 export type CoreInstructionHandlers = {
   [K in CoreInstruction["type"]]: CoreInstructionHandler<Extract<CoreInstruction, { type: K }>>;
 };
+
+export function isInstruction(value: unknown): value is CoreInstruction {
+  return Value.Check(CoreInstruction, value);
+}

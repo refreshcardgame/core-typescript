@@ -2,10 +2,11 @@ import { Type } from "typebox";
 import { CoreCardInformation, type CoreCard } from "./card.ts";
 import type { CoreColor } from "./color.ts";
 import { CORE_CHARACTER_CARD_TYPE } from "./constants/card.ts";
+import { CORE_USAGE_EFFECT_TYPE } from "./constants/event.ts";
 import { CORE_OBJECT_TYPE, CoreObjectType } from "./constants/object.ts";
 import { CORE_FIELD_ZONE } from "./constants/position.ts";
 import { CoreEvent, CoreEventOptionsValidator } from "./event.ts";
-import use from "./events/use.json" with { type: "json" };
+import effect from "./events/effect.json" with { type: "json" };
 import type { CoreGame } from "./game.ts";
 import { CoreTypedPayload } from "./payload.ts";
 import type { CorePlayer } from "./player.ts";
@@ -43,6 +44,7 @@ export class CoreObject {
   position?: CorePosition;
   type = CORE_OBJECT_TYPE;
   types: Set<string>;
+  usage?: string;
 
   constructor(
     game: CoreGame,
@@ -58,6 +60,7 @@ export class CoreObject {
       parent,
       position,
       types,
+      usage,
     }: CoreObjectOptions,
   ) {
     this.game = game;
@@ -72,6 +75,7 @@ export class CoreObject {
     if (typeof parent === "string") this.parent = parent;
     if (position) this.position = position;
     this.types = new Set(types);
+    if (typeof usage === "string") this.usage = usage;
   }
 
   static from(
@@ -137,6 +141,7 @@ export class CoreObject {
       position,
       type,
       types,
+      usage,
     } = this;
     const data: CoreObjectData = { cards, colors, id, name, type, types: types.values().toArray() };
     if (typeof attack === "number") data.attack = attack;
@@ -145,6 +150,7 @@ export class CoreObject {
     if (position) data.position = position;
     if (typeof owner === "string") data.owner = owner;
     if (typeof parent === "string") data.parent = parent;
+    if (typeof usage === "string") data.usage = usage;
     return data;
   }
 
@@ -152,8 +158,12 @@ export class CoreObject {
     if (this.isActiveCharacter())
       return this.game.state.run(
         new CoreEvent(this.game, {
-          ...CoreEventOptionsValidator.Parse(use),
-          variables: { character: serialize(this), object: serialize(object) },
+          ...CoreEventOptionsValidator.Parse(effect),
+          variables: {
+            character: serialize(this),
+            object: serialize(object),
+            type: CORE_USAGE_EFFECT_TYPE,
+          },
         }),
       );
   }
