@@ -93,6 +93,13 @@ export class CorePlayer {
     if (isNumber(index)) return this.game.state.getObject(this.characters[index]);
   }
 
+  getHand(
+    predicate?: (object: CoreObject, index: number, hand: CoreObject[]) => boolean,
+  ): CoreObject[] {
+    const objects = this.game.state.getObjects(this.hand.toArray());
+    return predicate ? objects.filter(predicate) : objects;
+  }
+
   getMainCharacter(): CoreObject | undefined {
     return this.game.state.getObject(this.characters[0]);
   }

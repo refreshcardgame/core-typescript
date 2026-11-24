@@ -53,6 +53,22 @@ export type CoreRunner = Iterator<CoreRequest, boolean, CoreRawResponse>;
 export type CoreRunnerResult =
   CoreRunner extends Iterator<infer T, infer TReturn> ? IteratorResult<T, TReturn> : never;
 
+export function createActionRequest(player: string, options: string[]): CoreRequest {
+  return { [player]: { action: { max: 1, min: 0, options } } };
+}
+
+export function createObjectsRequest(
+  player: string,
+  options: string[],
+  max: number,
+  min: number,
+  defaultOptions?: number[],
+): CoreRequest {
+  const objects: CoreRequestField = { max, min, options };
+  if (defaultOptions) objects.default = defaultOptions;
+  return { [player]: { objects } };
+}
+
 export function validateResponse(
   request: CoreRequest = {},
   response: CoreRawResponse = {},

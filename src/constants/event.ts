@@ -28,6 +28,8 @@ export const CORE_REGISTER_EVENT_PHASE = "register" as const;
 export const CORE_RESOLVE_EVENT_PHASE = "resolve" as const;
 export const CORE_SUB_EVENT_PHASE = "sub" as const;
 
+export const CORE_MAIN_TIMING = "main" as const;
+
 export const CORE_SKILL_EFFECT_TYPE = "skill" as const;
 export const CORE_USAGE_EFFECT_TYPE = "usage" as const;
 

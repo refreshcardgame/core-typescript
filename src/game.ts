@@ -1,3 +1,4 @@
+import { stubArray } from "lodash-es";
 import { CoreCard } from "./card.ts";
 import {
   CORE_DECK_ZONE,
@@ -54,7 +55,7 @@ export class CoreGame implements CoreRunner {
         player = controller;
       } else player = actor;
 
-      const objects = destinations.getOrInsert(player, []);
+      const objects = destinations.getOrInsertComputed(player, stubArray);
       objects.unshift(...player.getTopDeck(count, objects));
     }
 
