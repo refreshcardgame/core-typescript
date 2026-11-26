@@ -40,19 +40,26 @@ export const CoreStateData = Type.Object({
   void: Type.Array(Type.String()),
 });
 export type CoreStateData = Type.Static<typeof CoreStateData>;
-export const CoreStateOptions = Type.Object({
-  buffer: Type.Optional(Type.Array(Type.String())),
-  cards: Type.Optional(Type.Record(Type.String(), CoreCardOptions)),
-  dimensions: Type.Number(),
-  events: Type.Optional(Type.Record(Type.String(), CoreEventOptions)),
-  field: Type.Optional(Type.Record(Type.String(), Type.Array(Type.String()))),
-  objects: Type.Optional(Type.Record(Type.String(), CoreObjectOptions)),
-  order: Type.Optional(Type.Array(Type.String())),
-  players: Type.Optional(Type.Record(Type.String(), CorePlayerOptions)),
-  random: Type.Optional(CoreRandomOptions),
-  stack: Type.Optional(Type.Array(Type.String())),
-  void: Type.Optional(Type.Array(Type.String())),
-});
+export const CoreStateOptions = Type.Intersect([
+  Type.Partial(
+    Type.Omit(CoreStateData, [
+      "cards",
+      "dimensions",
+      "events",
+      "objects",
+      "players",
+      "random",
+    ] satisfies (keyof CoreStateData)[]),
+  ),
+  Type.Object({
+    cards: Type.Optional(Type.Record(Type.String(), CoreCardOptions)),
+    dimensions: Type.Number(),
+    events: Type.Optional(Type.Record(Type.String(), CoreEventOptions)),
+    objects: Type.Optional(Type.Record(Type.String(), CoreObjectOptions)),
+    players: Type.Optional(Type.Record(Type.String(), CorePlayerOptions)),
+    random: Type.Optional(CoreRandomOptions),
+  }),
+]);
 export type CoreStateOptions = Type.Static<typeof CoreStateOptions>;
 
 export class CoreState {
