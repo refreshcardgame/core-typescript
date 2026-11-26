@@ -28,6 +28,10 @@ export type CoreObtainable = {
 export type CoreObtainableType = CoreObtainable["type"];
 export type CoreObtainablePayload = CoreTypedPayload<CoreObtainableType>;
 
+export function getID({ id }: CorePayload): string {
+  return id;
+}
+
 export function isTypedPayload(value: unknown): value is CoreTypedPayload<string> {
   return Value.Check(Type.Call(CoreTypedPayload, [Type.String()]), value);
 }

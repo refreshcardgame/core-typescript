@@ -22,7 +22,7 @@ import turn from "./events/turn.json" with { type: "json" };
 import type { CoreGame } from "./game.ts";
 import { takeRight } from "./iterator.ts";
 import type { CoreObject } from "./object.ts";
-import { CoreTypedPayload } from "./payload.ts";
+import { CoreTypedPayload, getID } from "./payload.ts";
 import { type CoreObjectIndex, type CorePlayerZone } from "./position.ts";
 
 export const CorePlayerPayload = Type.Call(CoreTypedPayload, [CorePlayerType]);
@@ -50,7 +50,7 @@ export const CorePlayerOptions = Type.Intersect([
 export type CorePlayerOptions = Type.Static<typeof CorePlayerOptions>;
 
 export class CorePlayer {
-  characters: string[];
+  characters: Set<string>;
   deck: DoublyLinkedList<string, string>;
   extra: DoublyLinkedList<string, string>;
   game: CoreGame;
@@ -67,13 +67,18 @@ export class CorePlayer {
   ) {
     this.game = game;
     this.id = id;
-    this.characters = characters ?? [];
+    this.characters = new Set(characters);
     this.deck = new DoublyLinkedList(deck);
     this.extra = new DoublyLinkedList(extra);
     this.hand = new DoublyLinkedList(hand);
     this.integrity = integrity ?? CORE_INITIAL_PLAYER_INTEGRITY;
     this.recycle = new DoublyLinkedList(recycle);
     this.starting = starting;
+  }
+
+  addCharacter(character: CoreObject): this {
+    this.characters.add(character.id);
+    return this;
   }
 
   draw(count: number): CoreEvent | undefined {
@@ -89,8 +94,13 @@ export class CorePlayer {
     );
   }
 
+  getAllCharacters(): CoreObject[] {
+    return this.game.state.getObjects(this.characters.values().toArray());
+  }
+
   getCharacter(index?: number): CoreObject | undefined {
-    if (isNumber(index)) return this.game.state.getObject(this.characters[index]);
+    if (isNumber(index))
+      return this.game.state.getObject(this.characters.values().find((_, i) => i === index));
   }
 
   getHand(
@@ -101,18 +111,22 @@ export class CorePlayer {
   }
 
   getMainCharacter(): CoreObject | undefined {
-    return this.game.state.getObject(this.characters[0]);
+    return this.getCharacter(0);
   }
 
-  getNext(): CorePlayer | undefined {
-    return this.game.state.getPlayer(
-      (this.game.state.order.getNode(this.id)?.next ?? this.game.state.order.head)?.value,
+  getNext(): CorePlayer {
+    return (
+      this.game.state.getPlayer(
+        (this.game.state.order.getNode(this.id)?.next ?? this.game.state.order.head)?.value,
+      ) ?? this
     );
   }
 
-  getPrevious(): CorePlayer | undefined {
-    return this.game.state.getPlayer(
-      (this.game.state.order.getNode(this.id)?.prev ?? this.game.state.order.tail)?.value,
+  getPrevious(): CorePlayer {
+    return (
+      this.game.state.getPlayer(
+        (this.game.state.order.getNode(this.id)?.prev ?? this.game.state.order.tail)?.value,
+      ) ?? this
     );
   }
 
@@ -147,7 +161,7 @@ export class CorePlayer {
   toJSON(): CorePlayerData {
     const { characters, deck, extra, hand, id, integrity, recycle, starting, type } = this;
     const data: CorePlayerData = {
-      characters: characters.slice(),
+      characters: characters.values().toArray(),
       deck: deck.toArray(),
       extra: extra.toArray(),
       hand: hand.toArray(),
@@ -173,18 +187,14 @@ export class CorePlayer {
     }
 
     if (!target) {
-      this[zone][side === CORE_BEFORE_SIDE ? "unshiftMany" : "pushMany"](
-        objects.map(({ id }) => id),
-      );
+      this[zone][side === CORE_BEFORE_SIDE ? "unshiftMany" : "pushMany"](objects.map(getID));
       return objects.length;
     }
 
     const node = this[zone].getNode(this.game.state.getObject(target)?.id);
 
     if (!node) {
-      this[zone][side === CORE_BEFORE_SIDE ? "unshiftMany" : "pushMany"](
-        objects.map(({ id }) => id),
-      );
+      this[zone][side === CORE_BEFORE_SIDE ? "unshiftMany" : "pushMany"](objects.map(getID));
       return objects.length;
     }
 

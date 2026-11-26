@@ -26,17 +26,20 @@ import { isCoreObject, type CoreActor } from "./type.ts";
 
 export interface CoreGameOptions {
   definition?: CoreDefinitionOptions;
+  started?: boolean;
   state: CoreStateOptions;
   version?: bigint;
 }
 
 export class CoreGame implements CoreRunner {
   definition: CoreDefinition;
+  started: boolean;
   state: CoreState;
   version: bigint;
 
-  constructor({ definition, state, version }: CoreGameOptions) {
+  constructor({ definition, started, state, version }: CoreGameOptions) {
     this.definition = new CoreDefinition(definition);
+    this.started = started ?? false;
     this.state = new CoreState(this, state);
     this.version = version ?? 0n;
   }
@@ -75,7 +78,7 @@ export class CoreGame implements CoreRunner {
   }
 
   next(response?: CoreRawResponse): CoreRunnerResult {
-    if (!this.state.started) return wrapResult();
+    if (!this.started) return wrapResult();
     const result = this.state.getCurrentEvent()?.next(response);
     if (!result) return wrapResult();
     this.version++;
@@ -89,8 +92,8 @@ export class CoreGame implements CoreRunner {
   }
 
   start(): this {
-    if (this.state.started) return this;
-    this.state.started = true;
+    if (this.started) return this;
+    this.started = true;
     this.state.random.shuffle(this.state.order);
 
     for (const player of this.state.getAllPlayers()) {
@@ -122,7 +125,7 @@ export class CoreGame implements CoreRunner {
             coordinates: new CoreTuple(this.state.field.size).toString(),
             direction: CORE_NORTH_CARDINAL,
           });
-          player.characters.push(object.id);
+          player.addCharacter(object);
         }
       });
     }

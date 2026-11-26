@@ -15,7 +15,7 @@ import type { CoreGame } from "./game.ts";
 import { toRotated } from "./iterator.ts";
 import { CoreTuple } from "./math.ts";
 import { CoreObject, CoreObjectData, CoreObjectOptions } from "./object.ts";
-import type { CoreObtainable, CoreTypedPayload } from "./payload.ts";
+import { getID, type CoreObtainable, type CoreTypedPayload } from "./payload.ts";
 import { CorePlayer, CorePlayerData, CorePlayerOptions } from "./player.ts";
 import {
   CoreFieldLocation,
@@ -37,7 +37,6 @@ export const CoreStateData = Type.Object({
   players: Type.Record(Type.String(), CorePlayerData),
   random: CoreRandomData,
   stack: Type.Array(Type.String()),
-  started: Type.Boolean(),
   void: Type.Array(Type.String()),
 });
 export type CoreStateData = Type.Static<typeof CoreStateData>;
@@ -52,7 +51,6 @@ export const CoreStateOptions = Type.Object({
   players: Type.Optional(Type.Record(Type.String(), CorePlayerOptions)),
   random: Type.Optional(CoreRandomOptions),
   stack: Type.Optional(Type.Array(Type.String())),
-  started: Type.Optional(Type.Boolean()),
   void: Type.Optional(Type.Array(Type.String())),
 });
 export type CoreStateOptions = Type.Static<typeof CoreStateOptions>;
@@ -69,7 +67,6 @@ export class CoreState {
   players = new Map<string, CorePlayer>();
   random: CoreRandom;
   stack: Stack<string, string>;
-  started: boolean;
   void: Set<string>;
 
   constructor(
@@ -85,7 +82,6 @@ export class CoreState {
       players,
       random,
       stack,
-      started,
       void: voidZone,
     }: CoreStateOptions,
   ) {
@@ -118,7 +114,6 @@ export class CoreState {
     this.order = new DoublyLinkedList(order ?? this.players.keys());
     this.random = new CoreRandom(random);
     this.stack = new Stack(stack);
-    this.started = started ?? false;
     this.void = new Set(voidZone);
   }
 
@@ -237,7 +232,6 @@ export class CoreState {
       players,
       random,
       stack,
-      started,
       void: voidZone,
     } = this;
     const data: CoreStateData = {
@@ -253,7 +247,6 @@ export class CoreState {
       players: Object.fromEntries(players.entries().map(([id, player]) => [id, player.toJSON()])),
       random: random.toJSON(),
       stack: stack.toArray(),
-      started,
       void: voidZone.values().toArray(),
     };
     return data;
@@ -334,7 +327,7 @@ export class CoreState {
     const fieldObjects = this.field.get(coordinates);
 
     if (!fieldObjects) {
-      this.field.set(coordinates, new DoublyLinkedList(objects.map(({ id }) => id)));
+      this.field.set(coordinates, new DoublyLinkedList(objects.map(getID)));
       return objects.length;
     }
 
@@ -343,18 +336,14 @@ export class CoreState {
     }
 
     if (!target) {
-      fieldObjects[`${side === CORE_BEFORE_SIDE ? "unshift" : "push"}Many`](
-        objects.map(({ id }) => id),
-      );
+      fieldObjects[`${side === CORE_BEFORE_SIDE ? "unshift" : "push"}Many`](objects.map(getID));
       return objects.length;
     }
 
     const node = fieldObjects.getNode(this.getObject(target)?.id);
 
     if (!node) {
-      fieldObjects[`${side === CORE_BEFORE_SIDE ? "unshift" : "push"}Many`](
-        objects.map(({ id }) => id),
-      );
+      fieldObjects[`${side === CORE_BEFORE_SIDE ? "unshift" : "push"}Many`](objects.map(getID));
       return objects.length;
     }
 
