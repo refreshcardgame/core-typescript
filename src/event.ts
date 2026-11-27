@@ -1,5 +1,13 @@
 import { DoublyLinkedList, Stack } from "data-structure-typed";
-import { capitalize, isBoolean, isNumber, isObject, isString, isUndefined } from "lodash-es";
+import {
+  capitalize,
+  isBoolean,
+  isNumber,
+  isObject,
+  isString,
+  isUndefined,
+  stubArray,
+} from "lodash-es";
 import type { OverrideProperties } from "type-fest";
 import { Type } from "typebox";
 import { Compile, Validator } from "typebox/schema";
@@ -8,12 +16,12 @@ import {
   CORE_BASIC_ACTIONS,
   CORE_BEFORE_EVENT_PHASE,
   CORE_EVENT_TYPE,
+  CORE_MAIN_TIMING,
   CORE_REGISTER_EVENT_PHASE,
   CORE_RESOLVE_EVENT_PHASE,
   CORE_ROTATE_ACTION,
   CORE_SIMPLE_BASIC_ACTIONS,
-  CORE_SKILL_EFFECT_TYPE,
-  CORE_USAGE_EFFECT_TYPE,
+  CORE_USE_ACTION,
   CoreAfterPhase,
   CoreBeforePhase,
   CoreEventType,
@@ -28,13 +36,14 @@ import {
   type CoreInstructionHandlers,
   type CoreInternalHandlers,
 } from "./instruction.ts";
-import { toRotated } from "./iterator.ts";
 import { CoreTypedPayload } from "./payload.ts";
 import type { CorePlayer } from "./player.ts";
 import { isDestination } from "./position.ts";
 import {
   CoreRequest,
   CoreRequestForm,
+  createActionRequest,
+  createObjectsRequest,
   validateResponse,
   wrapResult,
   type CoreRawResponse,
@@ -46,7 +55,6 @@ import {
 import {
   CoreNamed,
   isCoreActor,
-  isCoreObject,
   isCorePlayer,
   isDefined,
   serialize,
@@ -63,10 +71,13 @@ const CoreEventPhase = Type.Union([
 ]);
 type CoreEventPhase = Type.Static<typeof CoreEventPhase>;
 export const CoreEventPriorityData = Type.Object({
-  actions: Type.Array(Type.String()),
+  action: Type.Optional(Type.String()),
+  actions: Type.Record(Type.String(), Type.Array(Type.String())),
+  character: Type.Optional(Type.String()),
   passed: Type.Array(Type.String()),
   pointer: Type.Optional(Type.String()),
   step: Type.Number(),
+  timings: Type.Array(Type.String()),
 });
 export type CoreEventPriorityData = Type.Static<typeof CoreEventPriorityData>;
 export const CoreSubevent = Type.Object({
@@ -89,40 +100,53 @@ export const CoreEventData = Type.Interface([CoreEventPayload, CoreNamed], {
   result: Type.Optional(Type.Boolean()),
   step: Type.Number(),
   subevents: Type.Array(CoreSubevent),
-  timings: Type.Array(Type.String()),
   variables: Type.Record(Type.String(), Type.Unknown()),
 });
 export type CoreEventData = Type.Static<typeof CoreEventData>;
-export type CoreEventPriority = OverrideProperties<CoreEventPriorityData, { passed: Set<string> }>;
-export const CoreEventOptions = Type.Intersect([
-  Type.Partial(
-    Type.Interface([Type.Omit(CoreEventData, ["name", "priority", "type"])], {
-      priority: Type.Partial(CoreEventPriorityData),
-    }),
-  ),
-  CoreNamed,
-]);
+export type CoreEventPriority = OverrideProperties<
+  CoreEventPriorityData,
+  { actions: Map<string, string[]>; passed: Set<string>; timings: Set<string> }
+>;
+export const CoreEventOptions = Type.Interface(
+  [
+    Type.Partial(
+      Type.Omit(CoreEventData, [
+        "name",
+        "priority",
+        "type",
+      ] as const satisfies (keyof CoreEventData)[]),
+    ),
+  ],
+  { name: Type.String(), priority: Type.Optional(Type.Partial(CoreEventPriorityData)) },
+);
 export type CoreEventOptions = Type.Static<typeof CoreEventOptions>;
 export const CoreEventOptionsValidator: Validator<typeof CoreEventOptions> =
   Compile(CoreEventOptions);
 export const basicActions = [CORE_ROTATE_ACTION];
 
 const internals: CoreInternalHandlers = {
-  output: (event) => {
-    const object = event.getVariable("object");
-    if (!isCoreObject(object)) return false;
-    const type = event.getVariable("type");
+  effect: (event) => {
+    const name = event.getVariable("effect");
+    if (!isString(name)) return false;
+    const effect = event.game.definition.getEffectDefinition(name);
+    if (!effect) return false;
 
-    switch (type) {
-      case CORE_SKILL_EFFECT_TYPE:
-        // Handle skill effect type
+    switch (event.phase) {
+      case CORE_REGISTER_EVENT_PHASE:
+        switch (event.step) {
+          case 0:
+            break;
+
+          case 1:
+            event.runSubevent(effect.input);
+            break;
+        }
+
         break;
 
-      case CORE_USAGE_EFFECT_TYPE: {
-        const output = event.game.definition.getEffectDefinition(object.usage)?.output;
-        if (output) event.runSubevent(output);
+      case CORE_RESOLVE_EVENT_PHASE:
+        if (event.getParent()?.evaluate(effect.condition)) event.runSubevent(effect.output);
         break;
-      }
     }
   },
   transfer: (event) => {
@@ -285,7 +309,7 @@ const instructions: CoreInstructionHandlers = {
   },
   timing: (event, { name }, response) => {
     const evaluated = event.evaluate(name, response);
-    return isString(evaluated) && event.timings.includes(evaluated);
+    return isString(evaluated) && event.priority.timings.has(evaluated);
   },
   transfer: (event, { destinations }, response) => {
     const evaluated = event.evaluate(destinations, response);
@@ -330,7 +354,6 @@ export class CoreEvent implements CoreRunner {
   result?: boolean;
   step: number;
   subevents: Stack<CoreSubevent, CoreSubevent>;
-  timings: string[];
   type = CORE_EVENT_TYPE;
   variables: Map<string, unknown>;
 
@@ -345,13 +368,20 @@ export class CoreEvent implements CoreRunner {
       parent,
       phase,
       player,
-      priority: { actions = [], passed, step: priorityStep, pointer } = {},
+      priority: {
+        action,
+        actions,
+        character: priorityCharacter,
+        passed,
+        pointer,
+        step: priorityStep,
+        timings,
+      } = {},
       register,
       resolve,
       result,
       step,
       subevents,
-      timings,
       variables,
     }: CoreEventOptions,
   ) {
@@ -364,21 +394,48 @@ export class CoreEvent implements CoreRunner {
     if (isString(parent)) this.parent = parent;
     this.phase = phase ?? CORE_REGISTER_EVENT_PHASE;
     if (isString(player)) this.player = player;
-    this.priority = { actions, passed: new Set(passed), step: priorityStep ?? 0 };
+    this.priority = {
+      actions: new Map(Object.entries(actions ?? {})),
+      passed: new Set(passed),
+      step: priorityStep ?? 0,
+      timings: new Set(timings),
+    };
+    if (isString(action)) this.priority.action = action;
+    if (isString(priorityCharacter)) this.priority.character = priorityCharacter;
     if (isString(pointer)) this.priority.pointer = pointer;
     this.register = register ?? [];
     this.resolve = resolve ?? [];
     if (isBoolean(result)) this.result = result;
     this.step = step ?? 0;
     this.subevents = new Stack(subevents);
-    this.timings = timings ?? [];
     this.variables = new Map(Object.entries(variables ?? {}).map(([key, value]) => [key, value]));
   }
 
-  evaluate(instruction: CoreInstructionOrLiteral, response?: CoreResponse): unknown {
-    return isString(instruction) || isNumber(instruction) || isBoolean(instruction)
-      ? instruction
-      : instructions[instruction.type]?.(this, instruction as never, response);
+  canTrigger(effect?: string): boolean {
+    const definition = this.game.definition.getEffectDefinition(effect);
+    return !!definition && Boolean(this.evaluate(definition.trigger));
+  }
+
+  clearPriority(result: boolean): CoreRunnerResult {
+    delete this.priority.action;
+    this.priority.actions.clear();
+    delete this.priority.character;
+    this.priority.passed.clear();
+    delete this.priority.pointer;
+    this.priority.step = 0;
+    this.priority.timings.clear();
+    return wrapResult(result);
+  }
+
+  evaluate(instruction?: CoreInstructionOrLiteral, response?: CoreResponse): unknown {
+    if (isDefined(instruction))
+      return isString(instruction) || isNumber(instruction) || isBoolean(instruction)
+        ? instruction
+        : instructions[instruction.type]?.(this, instruction as never, response);
+  }
+
+  getParent(): CoreEvent | undefined {
+    return this.game.state.getEvent(this.parent);
   }
 
   getPlayer(): CorePlayer | undefined {
@@ -479,8 +536,8 @@ export class CoreEvent implements CoreRunner {
   }
 
   nextResolve(response: CoreResponse): CoreRunnerResult {
-    if (this.timings.length) {
-      const result = this.trigger(this.timings.slice(), response);
+    if (this.priority.timings.size) {
+      const result = this.trigger(this.priority.timings.values().toArray(), response);
       if (!result.done) return result;
     }
 
@@ -527,8 +584,17 @@ export class CoreEvent implements CoreRunner {
     return wrapResult(this.request);
   }
 
-  runSubevent(instructions: CoreInstruction[]): this {
-    if (instructions.length) this.subevents.push({ instructions, step: 0 });
+  passPriority(pointer: CorePlayer): CoreRunnerResult {
+    this.priority.passed.add(pointer.id);
+    if (this.game.state.getAllPlayers().every(({ id }) => this.priority.passed.has(id)))
+      return this.clearPriority(true);
+    this.priority.pointer = pointer.getNext().id;
+    this.priority.step = 0;
+    return wrapResult();
+  }
+
+  runSubevent(instructions?: CoreInstruction[]): this {
+    if (instructions?.length) this.subevents.push({ instructions, step: 0 });
     return this;
   }
 
@@ -558,14 +624,21 @@ export class CoreEvent implements CoreRunner {
       parent,
       phase,
       player,
-      priority: { actions, passed, pointer, step: priorityStep },
+      priority: {
+        action,
+        actions,
+        character: priorityCharacter,
+        passed,
+        pointer,
+        step: priorityStep,
+        timings,
+      },
       register,
       request,
       resolve,
       result,
       step,
       subevents,
-      timings,
       type,
       variables,
     } = this;
@@ -576,14 +649,14 @@ export class CoreEvent implements CoreRunner {
       name,
       phase,
       priority: {
-        actions: actions.slice(),
+        actions: Object.fromEntries(actions.entries().map(([key, value]) => [key, value.slice()])),
         passed: passed.values().toArray(),
         step: priorityStep,
+        timings: timings.values().toArray(),
       },
       register: structuredClone(register),
       resolve: structuredClone(resolve),
       step,
-      timings: timings.slice(),
       type,
       subevents: subevents.toArray(),
       variables: Object.fromEntries(variables.entries().map(([key, value]) => [key, value])),
@@ -591,6 +664,8 @@ export class CoreEvent implements CoreRunner {
     if (isString(character)) data.character = character;
     if (isString(parent)) data.parent = parent;
     if (isString(player)) data.player = player;
+    if (isString(action)) data.priority.action = action;
+    if (isString(priorityCharacter)) data.priority.character = priorityCharacter;
     if (isString(pointer)) data.priority.pointer = pointer;
     if (request) data.request = structuredClone(request);
     if (isBoolean(result)) data.result = result;
@@ -599,48 +674,89 @@ export class CoreEvent implements CoreRunner {
 
   trigger(timings: string[], response: CoreResponse): CoreRunnerResult {
     if (!this.priority.pointer) {
-      const firstPriorityPointer =
-        this.game.state.getTurnPointer() ?? this.game.state.getStartingPointer();
-      if (!firstPriorityPointer) return wrapResult(false);
-      this.priority.pointer = firstPriorityPointer.id;
+      const first = this.game.state.getTurnPointer() ?? this.game.state.getStartingPointer();
+      if (!first) return wrapResult(false);
+      this.priority.pointer = first.id;
     }
 
+    const pointer = this.game.state.getPlayer(this.priority.pointer);
+    if (!pointer) return this.clearPriority(false);
+    this.priority.timings.clear();
+
+    for (const timing of timings) {
+      this.priority.timings.add(timing);
+    }
+
+    const character = this.game.state.getObject(this.priority.character);
+
     switch (this.priority.step) {
-      case 0: {
-        const nextPriorityPointer = toRotated(
-          this.game.state.order,
-          this.priority.passed.values().find(Boolean) ?? this.priority.pointer,
-        ).find((player) => !this.priority.passed.has(player));
-
-        if (!nextPriorityPointer) {
-          delete this.priority.pointer;
-          this.priority.passed.clear();
-          this.timings.length = 0;
-          return wrapResult(true);
-        }
-
-        this.priority.pointer = nextPriorityPointer;
-        this.timings.length = 0;
-        this.timings.push(...timings);
-        /** @todo */
-        const available = new DoublyLinkedList<string, string>(
-          this.game.state.dimensions > 1 ? CORE_BASIC_ACTIONS : CORE_SIMPLE_BASIC_ACTIONS,
+      case 0:
+        this.priority.step++;
+        return wrapResult(
+          (this.request = createObjectsRequest(pointer, pointer.getAllCharacters(), 1, 0)),
         );
 
-        for (const action of this.priority.actions) {
-          available.delete(action);
+      case 1: {
+        const id = response[this.priority.pointer]?.objects?.[0];
+
+        if (isString(id)) {
+          this.priority.character = id;
+          /** @todo */
+          const available = new DoublyLinkedList<string, string>();
+          const main = this.priority.timings.has(CORE_MAIN_TIMING);
+          if (main)
+            available.pushMany(
+              this.game.state.dimensions > 1 ? CORE_BASIC_ACTIONS : CORE_SIMPLE_BASIC_ACTIONS,
+            );
+
+          for (const action of this.priority.actions.getOrInsertComputed(id, stubArray)) {
+            available.delete(action);
+          }
+
+          if (!main) available.push(CORE_USE_ACTION);
+          this.priority.step++;
+          return wrapResult((this.request = createActionRequest(pointer, available.toArray())));
         }
 
-        this.priority.step++;
-        return wrapResult(this.request);
+        return this.passPriority(pointer);
       }
 
-      case 1: {
-        /** @todo */
-        this.priority.passed.add(this.priority.pointer);
-        this.priority.step = 0;
-        return this.trigger(timings, response);
-      }
+      case 2:
+        if (character) {
+          const action = response[this.priority.pointer]?.action?.[0];
+
+          if (isString(action))
+            /** @todo */
+            switch (action) {
+              case CORE_USE_ACTION: {
+                this.priority.actions
+                  .getOrInsertComputed(character.id, stubArray)
+                  .push((this.priority.action = action));
+                const usable = pointer.getHand(({ usage }) => this.canTrigger(usage));
+
+                if (usable.length) {
+                  this.priority.step++;
+                  return wrapResult((this.request = createObjectsRequest(pointer, usable, 1, 0)));
+                }
+              }
+            }
+        }
+
+        return this.passPriority(pointer);
+
+      case 3:
+        if (character)
+          /** @todo */
+          switch (this.priority.action) {
+            case CORE_USE_ACTION: {
+              const object = this.game.state.getObject(
+                response[this.priority.pointer]?.objects?.find(isString),
+              );
+              if (object) character.use(object);
+            }
+          }
+
+        return this.passPriority(pointer);
     }
 
     return wrapResult();

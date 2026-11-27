@@ -4,6 +4,7 @@ import {
   CoreAddInstructionType,
   CoreAndInstructionType,
   CoreDrawInstructionType,
+  CoreEffectInternalName,
   CoreEndPhaseName,
   CoreEqualInstructionType,
   CoreFlatMapInstructionType,
@@ -20,7 +21,6 @@ import {
   CoreNotEqualInstructionType,
   CoreNotInstructionType,
   CoreOrInstructionType,
-  CoreOutputInternalName,
   CorePhaseInstructionType,
   CorePlayerInstructionType,
   CorePlayersInstructionType,
@@ -44,7 +44,7 @@ import type { CoreEvent } from "./event.ts";
 import { CoreGenericRequest, type CoreResponse } from "./runner.ts";
 import { CoreTyped } from "./type.ts";
 
-const CoreInternalName = Type.Union([CoreOutputInternalName, CoreTransferInternalName]);
+const CoreInternalName = Type.Union([CoreEffectInternalName, CoreTransferInternalName]);
 type CoreInternalName = Type.Static<typeof CoreInternalName>;
 const CoreCyclicInstructionRef = Type.Ref("CoreCyclicInstruction");
 const CoreCyclicInstructionOrLiteralRef = Type.Ref("CoreCyclicInstructionOrLiteral");

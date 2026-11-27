@@ -3,7 +3,7 @@ import { Type } from "typebox";
 import { CoreCardInformation, type CoreCard } from "./card.ts";
 import type { CoreColor } from "./color.ts";
 import { CORE_CHARACTER_CARD_TYPE } from "./constants/card.ts";
-import { CORE_USAGE_EFFECT_TYPE } from "./constants/event.ts";
+import { CORE_USAGE_ALIAS } from "./constants/event.ts";
 import { CORE_OBJECT_TYPE, CoreObjectType } from "./constants/object.ts";
 import { CORE_FIELD_ZONE } from "./constants/position.ts";
 import { CoreEvent, CoreEventOptionsValidator } from "./event.ts";
@@ -160,10 +160,12 @@ export class CoreObject {
       return this.game.state.run(
         new CoreEvent(this.game, {
           ...CoreEventOptionsValidator.Parse(effect),
+          aliases: [CORE_USAGE_ALIAS],
+          character: this.id,
           variables: {
             character: serialize(this),
-            object: serialize(object),
-            type: CORE_USAGE_EFFECT_TYPE,
+            effect: object.usage,
+            objects: [serialize(object)],
           },
         }),
       );

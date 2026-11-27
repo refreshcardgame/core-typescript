@@ -2,6 +2,9 @@ import { isBoolean } from "lodash-es";
 import { Type } from "typebox";
 import { CORE_OPTION_GENERIC } from "./constants/runner.ts";
 import { CoreRange } from "./math.ts";
+import type { CoreObject } from "./object.ts";
+import { getID } from "./payload.ts";
+import type { CorePlayer } from "./player.ts";
 import type { CoreCall, CoreEquals } from "./type.ts";
 
 export const CoreOptionGeneric = Type.Parameter(
@@ -53,20 +56,20 @@ export type CoreRunner = Iterator<CoreRequest, boolean, CoreRawResponse>;
 export type CoreRunnerResult =
   CoreRunner extends Iterator<infer T, infer TReturn> ? IteratorResult<T, TReturn> : never;
 
-export function createActionRequest(player: string, options: string[]): CoreRequest {
-  return { [player]: { action: { max: 1, min: 0, options } } };
+export function createActionRequest(player: CorePlayer, options: string[]): CoreRequest {
+  return { [player.id]: { action: { max: 1, min: 0, options } } };
 }
 
 export function createObjectsRequest(
-  player: string,
-  options: string[],
+  player: CorePlayer,
+  options: CoreObject[],
   max: number,
   min: number,
   defaultOptions?: number[],
 ): CoreRequest {
-  const objects: CoreRequestField = { max, min, options };
+  const objects: CoreRequestField = { max, min, options: options.map(getID) };
   if (defaultOptions) objects.default = defaultOptions;
-  return { [player]: { objects } };
+  return { [player.id]: { objects } };
 }
 
 export function validateResponse(

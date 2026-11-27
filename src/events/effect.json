@@ -1,5 +1,8 @@
 {
   "name": "effect",
-  "register": [],
-  "resolve": [{ "type": "internal", "name": "output" }]
+  "register": [
+    { "type": "internal", "name": "effect" },
+    { "type": "internal", "name": "effect" }
+  ],
+  "resolve": [{ "type": "internal", "name": "effect" }]
 }

@@ -30,8 +30,8 @@ export const CORE_SUB_EVENT_PHASE = "sub" as const;
 
 export const CORE_MAIN_TIMING = "main" as const;
 
-export const CORE_SKILL_EFFECT_TYPE = "skill" as const;
-export const CORE_USAGE_EFFECT_TYPE = "usage" as const;
+export const CORE_SKILL_ALIAS = "skill" as const;
+export const CORE_USAGE_ALIAS = "usage" as const;
 
 export const CoreEventType = Type.Literal(CORE_EVENT_TYPE);
 export type CoreEventType = Type.Static<typeof CoreEventType>;

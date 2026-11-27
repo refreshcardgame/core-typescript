@@ -40,26 +40,28 @@ export const CoreStateData = Type.Object({
   void: Type.Array(Type.String()),
 });
 export type CoreStateData = Type.Static<typeof CoreStateData>;
-export const CoreStateOptions = Type.Intersect([
-  Type.Partial(
-    Type.Omit(CoreStateData, [
-      "cards",
-      "dimensions",
-      "events",
-      "objects",
-      "players",
-      "random",
-    ] satisfies (keyof CoreStateData)[]),
-  ),
-  Type.Object({
+export const CoreStateOptions = Type.Interface(
+  [
+    Type.Partial(
+      Type.Omit(CoreStateData, [
+        "cards",
+        "dimensions",
+        "events",
+        "objects",
+        "players",
+        "random",
+      ] as const satisfies (keyof CoreStateData)[]),
+    ),
+  ],
+  {
     cards: Type.Optional(Type.Record(Type.String(), CoreCardOptions)),
     dimensions: Type.Number(),
     events: Type.Optional(Type.Record(Type.String(), CoreEventOptions)),
     objects: Type.Optional(Type.Record(Type.String(), CoreObjectOptions)),
     players: Type.Optional(Type.Record(Type.String(), CorePlayerOptions)),
     random: Type.Optional(CoreRandomOptions),
-  }),
-]);
+  },
+);
 export type CoreStateOptions = Type.Static<typeof CoreStateOptions>;
 
 export class CoreState {
