@@ -1,5 +1,9 @@
 import { Type } from "typebox";
 import { Value } from "typebox/value";
+import { CORE_CARD_TYPE } from "./constants/card.ts";
+import { CORE_EVENT_TYPE } from "./constants/event.ts";
+import { CORE_OBJECT_TYPE } from "./constants/object.ts";
+import { CORE_PLAYER_TYPE } from "./constants/player.ts";
 import type { CoreState } from "./state.ts";
 import {
   CoreGenericTyped,
@@ -30,6 +34,19 @@ export type CoreObtainablePayload = CoreTypedPayload<CoreObtainableType>;
 
 export function getID({ id }: CorePayload): string {
   return id;
+}
+
+export function isObtainablePayload(value: unknown): value is CoreObtainablePayload {
+  if (isTypedPayload(value))
+    switch (value.type) {
+      case CORE_CARD_TYPE:
+      case CORE_EVENT_TYPE:
+      case CORE_OBJECT_TYPE:
+      case CORE_PLAYER_TYPE:
+        return true;
+    }
+
+  return false;
 }
 
 export function isTypedPayload(value: unknown): value is CoreTypedPayload<string> {

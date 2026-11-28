@@ -1,10 +1,12 @@
 import { stubArray } from "lodash-es";
+import { getPlayer, type CoreActor } from "./actor.ts";
 import { CoreCard } from "./card.ts";
 import {
   CORE_DECK_ZONE,
   CORE_EXTRA_ZONE,
   CORE_HAND_ZONE,
   CORE_NORTH_CARDINAL,
+  CORE_RECYCLE_ZONE,
 } from "./constants/position.ts";
 import { CoreDefinition, type CoreDefinitionOptions } from "./definition.ts";
 import { CoreEvent, CoreEventOptionsValidator } from "./event.ts";
@@ -13,6 +15,7 @@ import round from "./events/round.json" with { type: "json" };
 import transfer from "./events/transfer.json" with { type: "json" };
 import { CoreTuple } from "./math.ts";
 import { CoreObject } from "./object.ts";
+import { getID } from "./payload.ts";
 import type { CorePlayer } from "./player.ts";
 import { type CoreDestination } from "./position.ts";
 import {
@@ -22,7 +25,6 @@ import {
   type CoreRunnerResult,
 } from "./runner.ts";
 import { CoreState, type CoreStateOptions } from "./state.ts";
-import { isCoreObject, type CoreActor } from "./type.ts";
 
 export interface CoreGameOptions {
   definition?: CoreDefinitionOptions;
@@ -49,15 +51,8 @@ export class CoreGame implements CoreRunner {
 
     for (const [actor, count] of counts) {
       if (count <= 0) continue;
-      let player;
-
-      if (isCoreObject(actor)) {
-        if (!actor.isActiveCharacter()) continue;
-        const controller = actor.getController();
-        if (!controller) continue;
-        player = controller;
-      } else player = actor;
-
+      const player = getPlayer(actor);
+      if (!player) continue;
       const objects = destinations.getOrInsertComputed(player, stubArray);
       objects.unshift(...player.getTopDeck(count, objects));
     }
@@ -73,17 +68,34 @@ export class CoreGame implements CoreRunner {
     );
   }
 
+  deleteObjects(objects: CoreObject[]): CoreEvent | undefined {
+    if (!objects.length) return;
+    const destinations: CoreDestination[] = [];
+
+    for (const [owner, grouped] of Map.groupBy(objects, (object) => object.getOwner())) {
+      if (owner)
+        destinations.push({
+          objects: grouped.map(getID),
+          position: { player: owner.id, zone: CORE_RECYCLE_ZONE },
+        });
+    }
+
+    return this.transfer(destinations);
+  }
+
   initial(): CoreEvent {
     return this.state.run(new CoreEvent(this, CoreEventOptionsValidator.Parse(initial)));
   }
 
   next(rawResponse?: CoreRawResponse): CoreRunnerResult {
     if (!this.started) return wrapResult();
-    const result = this.state.getCurrentEvent()?.next(rawResponse);
+    const event = this.state.getCurrentEvent();
+    const result = event?.next(rawResponse);
     if (!result) return wrapResult();
     this.version++;
     if (!result.done) return result;
     this.state.stack.pop();
+    event?.evaluate(event.after);
     return wrapResult();
   }
 
@@ -134,15 +146,13 @@ export class CoreGame implements CoreRunner {
     return this;
   }
 
-  transfer(destinations: CoreDestination[], actor?: CoreActor): CoreEvent | undefined {
+  transfer(destinations: CoreDestination[]): CoreEvent | undefined {
     if (destinations.length)
-      return this.state
-        .run(
-          new CoreEvent(this, {
-            ...CoreEventOptionsValidator.Parse(transfer),
-            variables: { destinations },
-          }),
-        )
-        .setActor(actor);
+      return this.state.run(
+        new CoreEvent(this, {
+          ...CoreEventOptionsValidator.Parse(transfer),
+          variables: { destinations },
+        }),
+      );
   }
 }

@@ -124,6 +124,10 @@ export class CoreObject {
     return this.game.state.getPlayer(this.controller);
   }
 
+  getOwner(): CorePlayer | undefined {
+    return this.game.state.getPlayer(this.owner);
+  }
+
   isActiveCharacter(): boolean {
     return this.position?.zone === CORE_FIELD_ZONE && this.types.has(CORE_CHARACTER_CARD_TYPE);
   }

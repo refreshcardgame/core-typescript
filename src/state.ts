@@ -15,7 +15,12 @@ import type { CoreGame } from "./game.ts";
 import { toRotated } from "./iterator.ts";
 import { CoreTuple } from "./math.ts";
 import { CoreObject, CoreObjectData, CoreObjectOptions } from "./object.ts";
-import { getID, type CoreObtainable, type CoreTypedPayload } from "./payload.ts";
+import {
+  getID,
+  isObtainablePayload,
+  type CoreObtainable,
+  type CoreTypedPayload,
+} from "./payload.ts";
 import { CorePlayer, CorePlayerData, CorePlayerOptions } from "./player.ts";
 import {
   CoreFieldLocation,
@@ -24,7 +29,7 @@ import {
   type CorePosition,
 } from "./position.ts";
 import { CoreRandom, CoreRandomData, CoreRandomOptions } from "./random.ts";
-import { isDefined, isObtainablePayload } from "./type.ts";
+import { isDefined } from "./type.ts";
 
 export const CoreStateData = Type.Object({
   buffer: Type.Array(Type.String()),

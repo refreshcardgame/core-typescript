@@ -83,13 +83,7 @@ export class CorePlayer {
   }
 
   draw(count: number): CoreEvent | undefined {
-    if (count <= 0) return;
-    const objects = this.getTopDeck(count);
-    if (objects.length)
-      return this.game.transfer(
-        [{ objects, position: { zone: CORE_HAND_ZONE, player: this.id } }],
-        this,
-      );
+    if (count > 0) return this.game.draw(new Map([[this, count]]))?.setActor(this);
   }
 
   endPhase(): CoreEvent {
@@ -152,10 +146,9 @@ export class CorePlayer {
 
   stage(objects: CoreObject[]): CoreEvent | undefined {
     if (objects.length)
-      return this.game.transfer(
-        [{ objects: objects.map(getID), position: { zone: CORE_BUFFER_ZONE } }],
-        this,
-      );
+      return this.game
+        .transfer([{ objects: objects.map(getID), position: { zone: CORE_BUFFER_ZONE } }])
+        ?.setActor(this);
   }
 
   startPhase(): CoreEvent {

@@ -1,15 +1,11 @@
 import { isObject, isUndefined } from "lodash-es";
 import { Type } from "typebox";
-import { CORE_CARD_TYPE } from "./constants/card.ts";
-import { CORE_EVENT_TYPE } from "./constants/event.ts";
 import { CORE_OBJECT_TYPE } from "./constants/object.ts";
 import { CORE_PLAYER_TYPE } from "./constants/player.ts";
 import { CORE_TYPE_GENERIC } from "./constants/type.ts";
 import type { CoreObject } from "./object.ts";
-import { isTypedPayload, toTypedPayload, type CoreObtainablePayload } from "./payload.ts";
+import { isObtainablePayload, isTypedPayload, toTypedPayload } from "./payload.ts";
 import type { CorePlayer } from "./player.ts";
-
-export type CoreActor = CoreObject | CorePlayer;
 
 export type CoreCall<Target extends Type.TSchema, Arguments extends unknown[]> = Type.Static<
   ReturnType<
@@ -31,7 +27,7 @@ export type CoreNamed = Type.Static<typeof CoreNamed>;
 
 export function isCustomObject(value: unknown): value is object {
   if (!isObject(value)) return false;
-  const prototype: unknown = Object.getPrototypeOf(value);
+  const prototype = Object.getPrototypeOf(value);
   return prototype !== Object.prototype && prototype !== null;
 }
 
@@ -43,25 +39,8 @@ export function isCorePlayer(value: unknown): value is CorePlayer {
   return isCustomObject(value) && isTypedPayload(value) && value.type === CORE_PLAYER_TYPE;
 }
 
-export function isCoreActor(value: unknown): value is CoreActor {
-  return isCoreObject(value) || isCorePlayer(value);
-}
-
 export function isDefined<T>(value: T | undefined): value is T {
   return !isUndefined(value);
-}
-
-export function isObtainablePayload(value: unknown): value is CoreObtainablePayload {
-  if (isTypedPayload(value))
-    switch (value.type) {
-      case CORE_CARD_TYPE:
-      case CORE_EVENT_TYPE:
-      case CORE_OBJECT_TYPE:
-      case CORE_PLAYER_TYPE:
-        return true;
-    }
-
-  return false;
 }
 
 export function serialize(value: unknown): unknown {

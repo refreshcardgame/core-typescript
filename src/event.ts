@@ -11,6 +11,7 @@ import {
 import type { OverrideProperties } from "type-fest";
 import { Type } from "typebox";
 import { Compile, Validator } from "typebox/schema";
+import { isActor, type CoreActor } from "./actor.ts";
 import {
   CORE_AFTER_EVENT_PHASE,
   CORE_BASIC_ACTIONS,
@@ -53,15 +54,7 @@ import {
   type CoreRunner,
   type CoreRunnerResult,
 } from "./runner.ts";
-import {
-  CoreNamed,
-  isCoreActor,
-  isCoreObject,
-  isCorePlayer,
-  isDefined,
-  serialize,
-  type CoreActor,
-} from "./type.ts";
+import { CoreNamed, isCoreObject, isCorePlayer, isDefined, serialize } from "./type.ts";
 
 export const CoreEventPayload = Type.Call(CoreTypedPayload, [CoreEventType]);
 export type CoreEventPayload = Type.Static<typeof CoreEventPayload>;
@@ -89,6 +82,7 @@ export const CoreSubevent = Type.Object({
 });
 export type CoreSubevent = Type.Static<typeof CoreSubevent>;
 export const CoreEventData = Type.Interface([CoreEventPayload, CoreNamed], {
+  after: Type.Optional(CoreInstruction),
   aliases: Type.Array(Type.String()),
   character: Type.Optional(Type.String()),
   finished: Type.Boolean(),
@@ -182,8 +176,7 @@ const instructions: CoreInstructionHandlers = {
     if ("actor" in instruction) {
       const evaluatedActor = event.evaluate(instruction.actor);
       return (
-        isCoreActor(evaluatedActor) &&
-        evaluatedActor.draw(Number(event.evaluate(instruction.count)))
+        isActor(evaluatedActor) && evaluatedActor.draw(Number(event.evaluate(instruction.count)))
       );
     }
 
@@ -193,7 +186,7 @@ const instructions: CoreInstructionHandlers = {
     if (isUndefined(instruction.each)) {
       const count = Number(event.evaluate(instruction.count));
       return event.game.draw(
-        new Map(evaluatedActors.filter(isCoreActor).map((actor) => [actor, count])),
+        new Map(evaluatedActors.filter(isActor).map((actor) => [actor, count])),
       );
     }
 
@@ -201,7 +194,7 @@ const instructions: CoreInstructionHandlers = {
     const counts = new Map<CoreActor, number>();
     const previous = event.getVariable(name);
 
-    for (const actor of evaluatedActors.filter(isCoreActor)) {
+    for (const actor of evaluatedActors.filter(isActor)) {
       event.setVariable(name, actor);
       counts.set(actor, Number(event.evaluate(instruction.count)));
     }
@@ -341,6 +334,7 @@ const instructions: CoreInstructionHandlers = {
 };
 
 export class CoreEvent implements CoreRunner {
+  after?: CoreInstruction;
   aliases: Set<string>;
   character?: string;
   game: CoreGame;
@@ -364,6 +358,7 @@ export class CoreEvent implements CoreRunner {
   constructor(
     game: CoreGame,
     {
+      after,
       aliases,
       character,
       finished,
@@ -394,6 +389,7 @@ export class CoreEvent implements CoreRunner {
     this.game = game;
     this.name = name;
     this.id = id ?? this.game.state.random.generateID(this.type, name);
+    if (after) this.after = after;
     this.aliases = new Set(aliases);
     if (isString(character)) this.character = character;
     this.finished = finished ?? false;
@@ -625,6 +621,7 @@ export class CoreEvent implements CoreRunner {
 
   toJSON(): CoreEventData {
     const {
+      after,
       aliases,
       character,
       finished,
@@ -671,6 +668,7 @@ export class CoreEvent implements CoreRunner {
       subevents: subevents.toArray(),
       variables: Object.fromEntries(variables.entries().map(([key, value]) => [key, value])),
     };
+    if (after) data.after = structuredClone(after);
     if (isString(character)) data.character = character;
     if (isString(parent)) data.parent = parent;
     if (isString(player)) data.player = player;
