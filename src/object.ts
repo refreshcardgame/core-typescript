@@ -12,7 +12,7 @@ import type { CoreGame } from "./game.ts";
 import { CoreTypedPayload } from "./payload.ts";
 import type { CorePlayer } from "./player.ts";
 import { CorePosition } from "./position.ts";
-import { CoreNamed, serialize } from "./type.ts";
+import { CoreNamed } from "./type.ts";
 
 export const CoreObjectPayload = Type.Call(CoreTypedPayload, [CoreObjectType]);
 export type CoreObjectPayload = Type.Static<typeof CoreObjectPayload>;
@@ -100,7 +100,7 @@ export class CoreObject {
   }
 
   draw(count: number): CoreEvent | undefined {
-    if (this.isActiveCharacter()) return this.getController()?.draw(count);
+    if (this.isActiveCharacter()) return this.getController()?.draw(count)?.setActor(this);
   }
 
   extract(exact = false): CoreObject[] {
@@ -126,6 +126,10 @@ export class CoreObject {
 
   isActiveCharacter(): boolean {
     return this.position?.zone === CORE_FIELD_ZONE && this.types.has(CORE_CHARACTER_CARD_TYPE);
+  }
+
+  stage(objects: CoreObject[]): CoreEvent | undefined {
+    if (this.isActiveCharacter()) return this.getController()?.stage(objects)?.setActor(this);
   }
 
   toJSON(): CoreObjectData {
@@ -157,17 +161,14 @@ export class CoreObject {
 
   use(object: CoreObject): CoreEvent | undefined {
     if (this.isActiveCharacter())
-      return this.game.state.run(
-        new CoreEvent(this.game, {
-          ...CoreEventOptionsValidator.Parse(effect),
-          aliases: [CORE_USAGE_ALIAS],
-          character: this.id,
-          variables: {
-            character: serialize(this),
-            effect: object.usage,
-            objects: [serialize(object)],
-          },
-        }),
-      );
+      return this.game.state
+        .run(
+          new CoreEvent(this.game, {
+            ...CoreEventOptionsValidator.Parse(effect),
+            aliases: [CORE_USAGE_ALIAS],
+            variables: { effect: object.usage, object: object.id },
+          }),
+        )
+        .setActor(this);
   }
 }

@@ -74,22 +74,25 @@ export function createObjectsRequest(
 
 export function validateResponse(
   request: CoreRequest = {},
-  response: CoreRawResponse = {},
-): boolean {
+  rawResponse: CoreRawResponse = {},
+): CoreResponse | undefined {
+  const response: CoreResponse = {};
+
   for (const [player, form] of Object.entries(request)) {
-    const responseForm = response[player];
-    if (!responseForm) return false;
+    const rawForm = rawResponse[player];
+    if (!rawForm) return;
+    const responseForm: CoreResponseForm = (response[player] = {});
 
     for (const [field, { max, min, options }] of Object.entries(form)) {
-      const responseOptions = responseForm[field];
-      if (!responseOptions) return false;
-      const { length } = responseOptions;
-      if (length < min || length > max || !responseOptions.every((index) => index in options))
-        return false;
+      const rawOptions = rawForm[field];
+      if (!rawOptions) return;
+      const { length } = rawOptions;
+      if (length < min || length > max || !rawOptions.every((index) => index in options)) return;
+      responseForm[field] = rawOptions.map((index) => options[index]);
     }
   }
 
-  return true;
+  return response;
 }
 
 export function wrapResult(value?: boolean | CoreRequest): CoreRunnerResult {

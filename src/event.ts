@@ -28,6 +28,7 @@ import {
   CoreRegisterPhase,
   CoreResolvePhase,
 } from "./constants/event.ts";
+import { CORE_BUFFER_ZONE } from "./constants/position.ts";
 import type { CoreGame } from "./game.ts";
 import {
   CoreInstruction,
@@ -36,25 +37,26 @@ import {
   type CoreInstructionHandlers,
   type CoreInternalHandlers,
 } from "./instruction.ts";
+import type { CoreObject } from "./object.ts";
 import { CoreTypedPayload } from "./payload.ts";
 import type { CorePlayer } from "./player.ts";
 import { isDestination } from "./position.ts";
 import {
   CoreRequest,
   CoreRequestForm,
+  CoreResponse,
   createActionRequest,
   createObjectsRequest,
   validateResponse,
   wrapResult,
   type CoreRawResponse,
-  type CoreResponse,
-  type CoreResponseForm,
   type CoreRunner,
   type CoreRunnerResult,
 } from "./runner.ts";
 import {
   CoreNamed,
   isCoreActor,
+  isCoreObject,
   isCorePlayer,
   isDefined,
   serialize,
@@ -95,8 +97,9 @@ export const CoreEventData = Type.Interface([CoreEventPayload, CoreNamed], {
   player: Type.Optional(Type.String()),
   priority: CoreEventPriorityData,
   register: Type.Array(CoreInstruction),
-  request: Type.Optional(CoreRequest),
+  request: Type.Optional(Type.Call(CoreRequest, [Type.Unknown()])),
   resolve: Type.Array(CoreInstruction),
+  response: Type.Optional(Type.Call(CoreResponse, [Type.Unknown()])),
   result: Type.Optional(Type.Boolean()),
   step: Type.Number(),
   subevents: Type.Array(CoreSubevent),
@@ -125,7 +128,10 @@ export const CoreEventOptionsValidator: Validator<typeof CoreEventOptions> =
 export const basicActions = [CORE_ROTATE_ACTION];
 
 const internals: CoreInternalHandlers = {
+  /** @todo */
   effect: (event) => {
+    const character = event.getCharacter();
+    if (!character) return false;
     const name = event.getVariable("effect");
     if (!isString(name)) return false;
     const effect = event.game.definition.getEffectDefinition(name);
@@ -134,8 +140,13 @@ const internals: CoreInternalHandlers = {
     switch (event.phase) {
       case CORE_REGISTER_EVENT_PHASE:
         switch (event.step) {
-          case 0:
+          case 0: {
+            const id = event.getVariable("object");
+            if (!isString(id)) break;
+            const object = event.game.state.getObject(id);
+            if (object) character.stage([object]);
             break;
+          }
 
           case 1:
             event.runSubevent(effect.input);
@@ -153,129 +164,124 @@ const internals: CoreInternalHandlers = {
     const destinations = event.getVariable("destinations");
     if (!Array.isArray(destinations)) return 0;
     let count = 0;
+    const staged: string[] = [];
 
     for (const { objects, position, index } of destinations.filter(isDestination)) {
       count += event.game.state.transfer(event.game.state.getObjects(objects), position, index);
+      if (position.zone === CORE_BUFFER_ZONE) staged.push(...objects);
     }
 
+    /** @todo */
     return count;
   },
 };
 const instructions: CoreInstructionHandlers = {
-  add: (event, { left, right }, response) =>
-    Number(event.evaluate(left, response)) + Number(event.evaluate(right, response)),
-  and: (event, { left, right }, response) =>
-    event.evaluate(left, response) && event.evaluate(right, response),
-  draw: (event, instruction, response) => {
+  add: (event, { left, right }) => Number(event.evaluate(left)) + Number(event.evaluate(right)),
+  and: (event, { left, right }) => event.evaluate(left) && event.evaluate(right),
+  draw: (event, instruction) => {
     if ("actor" in instruction) {
-      const evaluatedActor = event.evaluate(instruction.actor, response);
+      const evaluatedActor = event.evaluate(instruction.actor);
       return (
         isCoreActor(evaluatedActor) &&
-        evaluatedActor.draw(Number(event.evaluate(instruction.count, response)))
+        evaluatedActor.draw(Number(event.evaluate(instruction.count)))
       );
     }
 
-    const evaluatedActors = event.evaluate(instruction.actors, response);
+    const evaluatedActors = event.evaluate(instruction.actors);
     if (!Array.isArray(evaluatedActors)) return;
 
     if (isUndefined(instruction.each)) {
-      const count = Number(event.evaluate(instruction.count, response));
+      const count = Number(event.evaluate(instruction.count));
       return event.game.draw(
         new Map(evaluatedActors.filter(isCoreActor).map((actor) => [actor, count])),
       );
     }
 
-    const name = String(event.evaluate(instruction.each, response));
+    const name = String(event.evaluate(instruction.each));
     const counts = new Map<CoreActor, number>();
     const previous = event.getVariable(name);
 
     for (const actor of evaluatedActors.filter(isCoreActor)) {
       event.setVariable(name, actor);
-      counts.set(actor, Number(event.evaluate(instruction.count, response)));
+      counts.set(actor, Number(event.evaluate(instruction.count)));
     }
 
     event.setVariable(name, previous);
     return event.game.draw(counts);
   },
-  equal: (event, { left, right }, response) =>
-    event.evaluate(left, response) === event.evaluate(right, response),
-  flatMap: (event, { each, of, to }, response) => {
-    const array = event.evaluate(of, response);
+  equal: (event, { left, right }) => event.evaluate(left) === event.evaluate(right),
+  flatMap: (event, { each, of, to }) => {
+    const array = event.evaluate(of);
     if (!Array.isArray(array)) return;
-    const name = String(event.evaluate(each, response));
+    const name = String(event.evaluate(each));
     const previous = event.getVariable(name);
     const result = array.flatMap((value) => {
       event.setVariable(name, value);
-      return event.evaluate(to, response);
+      return event.evaluate(to);
     });
     event.setVariable(name, previous);
     return result;
   },
-  for: (event, { each, of, do: doInstruction }, response) => {
-    const array = event.evaluate(of, response);
+  for: (event, { each, of, do: doInstruction }) => {
+    const array = event.evaluate(of);
     if (!Array.isArray(array)) return;
-    const name = String(event.evaluate(each, response));
+    const name = String(event.evaluate(each));
     const previous = event.getVariable(name);
 
     for (const value of array) {
       event.setVariable(name, value);
-      if (doInstruction) event.evaluate(doInstruction, response);
+      if (doInstruction) event.evaluate(doInstruction);
     }
 
     event.setVariable(name, previous);
   },
-  get: (event, { property, from }, response) => {
-    const evaluatedFrom = event.evaluate(from, response);
+  get: (event, { property, from }) => {
+    const evaluatedFrom = event.evaluate(from);
     if (!isObject(evaluatedFrom)) return;
-    const evaluatedProperty = event.evaluate(property, response);
+    const evaluatedProperty = event.evaluate(property);
     if (
       (isString(evaluatedProperty) || isNumber(evaluatedProperty)) &&
       evaluatedProperty in evaluatedFrom
     )
       return event.game.state.parse(Reflect.get(evaluatedFrom, evaluatedProperty));
   },
-  goto: (event, { target }, response) => {
-    event.setStep(Number(event.evaluate(target, response)));
+  goto: (event, { target }) => {
+    event.setStep(Number(event.evaluate(target)));
   },
-  greater: (event, { left, right }, response) =>
-    Number(event.evaluate(left, response)) > Number(event.evaluate(right, response)),
-  if: (event, { condition, then: thenInstruction, else: elseInstruction }, response) => {
-    if (event.evaluate(condition, response)) return event.evaluate(thenInstruction, response);
-    if (isDefined(elseInstruction)) return event.evaluate(elseInstruction, response);
+  greater: (event, { left, right }) => Number(event.evaluate(left)) > Number(event.evaluate(right)),
+  if: (event, { condition, then: thenInstruction, else: elseInstruction }) => {
+    if (event.evaluate(condition)) return event.evaluate(thenInstruction);
+    if (isDefined(elseInstruction)) return event.evaluate(elseInstruction);
   },
-  internal: (event, { name }, response) => internals[name]?.(event, response),
-  less: (event, { left, right }, response) =>
-    Number(event.evaluate(left, response)) < Number(event.evaluate(right, response)),
-  map: (event, { each, of, to }, response) => {
-    const array = event.evaluate(of, response);
+  internal: (event, { name }) => internals[name]?.(event),
+  less: (event, { left, right }) => Number(event.evaluate(left)) < Number(event.evaluate(right)),
+  map: (event, { each, of, to }) => {
+    const array = event.evaluate(of);
     if (!Array.isArray(array)) return;
-    const name = String(event.evaluate(each, response));
+    const name = String(event.evaluate(each));
     const previous = event.getVariable(name);
     const result = array.map((value) => {
       event.setVariable(name, value);
-      return event.evaluate(to, response);
+      return event.evaluate(to);
     });
     event.setVariable(name, previous);
     return result;
   },
-  multiply: (event, { left, right }, response) =>
-    Number(event.evaluate(left, response)) * Number(event.evaluate(right, response)),
-  not: (event, { value }, response) => !event.evaluate(value, response),
-  notEqual: (event, { left, right }, response) =>
-    event.evaluate(left, response) !== event.evaluate(right, response),
-  or: (event, { left, right }, response) =>
-    // oxlint-disable-next-line typescript/prefer-nullish-coalescing
-    event.evaluate(left, response) || event.evaluate(right, response),
-  phase: (event, { name, player }, response) => {
-    const evaluated = event.evaluate(player, response);
+  multiply: (event, { left, right }) =>
+    Number(event.evaluate(left)) * Number(event.evaluate(right)),
+  not: (event, { value }) => !event.evaluate(value),
+  notEqual: (event, { left, right }) => event.evaluate(left) !== event.evaluate(right),
+  or: (event, { left, right }) => event.evaluate(left) || event.evaluate(right),
+  phase: (event, { name, player }) => {
+    const evaluated = event.evaluate(player);
     if (isCorePlayer(evaluated)) return evaluated[`${name}Phase`]();
   },
-  player: (event, { index }, response) =>
+  player: (event, { index }) =>
     isUndefined(index)
       ? event.getPlayer()
-      : event.game.state.getPlayer(Number(event.evaluate(index, response))),
+      : event.game.state.getPlayer(Number(event.evaluate(index))),
   players: ({ game: { state } }) => state.getAllPlayers(),
-  request: (event, { request }, response) => {
+  request: (event, { request }) => {
     const evaluatedRequest: CoreRequest = {};
 
     for (const [player, form] of Object.entries(request)) {
@@ -284,55 +290,52 @@ const instructions: CoreInstructionHandlers = {
       for (const [key, field] of Object.entries(form)) {
         requestForm[key] = {
           ...field,
-          options: field.options.map((option) => serialize(event.evaluate(option, response))),
+          options: field.options.map((option) => serialize(event.evaluate(option))),
         };
       }
     }
 
     event.request = evaluatedRequest;
   },
-  response: (event, { field, index, player }, response) => {
-    const evaluated = event.evaluate(player, response);
-    return response?.[isCorePlayer(evaluated) ? evaluated.id : String(evaluated)]?.[
-      String(event.evaluate(field, response))
-    ]?.[Number(event.evaluate(index, response))];
+  response: (event, { field, index, player }) => {
+    const evaluated = event.evaluate(player);
+    return event.response?.[isCorePlayer(evaluated) ? evaluated.id : String(evaluated)]?.[
+      String(event.evaluate(field))
+    ]?.[Number(event.evaluate(index))];
   },
-  return: (event, { value }, response) => {
-    event.setResult(isUndefined(value) || Boolean(event.evaluate(value, response)));
+  return: (event, { value }) => {
+    event.setResult(isUndefined(value) || Boolean(event.evaluate(value)));
   },
   round: ({ game }) => game.round(),
-  sequence: (event, { instructions }, response) =>
-    instructions.reduce<unknown>((_, instruction) => event.evaluate(instruction, response), void 0),
-  subevent: (event, { instructions }, response) => {
-    const evaluated = event.evaluate(instructions, response);
+  sequence: (event, { instructions }) =>
+    instructions.reduce<unknown>((_, instruction) => event.evaluate(instruction), void 0),
+  subevent: (event, { instructions }) => {
+    const evaluated = event.evaluate(instructions);
     if (Array.isArray(evaluated)) event.runSubevent(evaluated.filter(isInstruction));
   },
-  timing: (event, { name }, response) => {
-    const evaluated = event.evaluate(name, response);
+  timing: (event, { name }) => {
+    const evaluated = event.evaluate(name);
     return isString(evaluated) && event.priority.timings.has(evaluated);
   },
-  transfer: (event, { destinations }, response) => {
-    const evaluated = event.evaluate(destinations, response);
+  transfer: (event, { destinations }) => {
+    const evaluated = event.evaluate(destinations);
     if (Array.isArray(evaluated)) return event.game.transfer(evaluated.filter(isDestination));
   },
-  trigger: (event, { timings }, response) => {
+  trigger: (event, { timings }) => {
     if (event.phase === CORE_RESOLVE_EVENT_PHASE)
-      return event.trigger(
-        timings.map((instruction) => String(event.evaluate(instruction, response))),
-        response ?? {},
-      );
+      return event.trigger(timings.map((instruction) => String(event.evaluate(instruction))));
   },
-  turn: (event, { player }, response) => {
-    const evaluated = event.evaluate(player, response);
+  turn: (event, { player }) => {
+    const evaluated = event.evaluate(player);
     if (isCorePlayer(evaluated)) return evaluated.turn();
   },
-  variable: (event, { name, set }, response) =>
+  variable: (event, { name, set }) =>
     isUndefined(set)
-      ? event.getVariable(String(event.evaluate(name, response)))
-      : event.setVariable(String(event.evaluate(name, response)), event.evaluate(set, response)),
-  while: (event, { condition, do: doInstruction }, response) => {
-    while (event.evaluate(condition, response)) {
-      if (doInstruction) event.evaluate(doInstruction, response);
+      ? event.getVariable(String(event.evaluate(name)))
+      : event.setVariable(String(event.evaluate(name)), event.evaluate(set)),
+  while: (event, { condition, do: doInstruction }) => {
+    while (event.evaluate(condition)) {
+      if (doInstruction) event.evaluate(doInstruction);
     }
   },
 };
@@ -351,6 +354,7 @@ export class CoreEvent implements CoreRunner {
   register: CoreInstruction[];
   request?: CoreRequest;
   resolve: CoreInstruction[];
+  response?: CoreResponse;
   result?: boolean;
   step: number;
   subevents: Stack<CoreSubevent, CoreSubevent>;
@@ -378,7 +382,9 @@ export class CoreEvent implements CoreRunner {
         timings,
       } = {},
       register,
+      request,
       resolve,
+      response,
       result,
       step,
       subevents,
@@ -404,7 +410,9 @@ export class CoreEvent implements CoreRunner {
     if (isString(priorityCharacter)) this.priority.character = priorityCharacter;
     if (isString(pointer)) this.priority.pointer = pointer;
     this.register = register ?? [];
+    if (request) this.request = request;
     this.resolve = resolve ?? [];
+    if (response) this.response = response;
     if (isBoolean(result)) this.result = result;
     this.step = step ?? 0;
     this.subevents = new Stack(subevents);
@@ -427,11 +435,15 @@ export class CoreEvent implements CoreRunner {
     return wrapResult(result);
   }
 
-  evaluate(instruction?: CoreInstructionOrLiteral, response?: CoreResponse): unknown {
+  evaluate(instruction?: CoreInstructionOrLiteral): unknown {
     if (isDefined(instruction))
       return isString(instruction) || isNumber(instruction) || isBoolean(instruction)
         ? instruction
-        : instructions[instruction.type]?.(this, instruction as never, response);
+        : instructions[instruction.type]?.(this, instruction as never);
+  }
+
+  getCharacter(): CoreObject | undefined {
+    return this.game.state.getObject(this.character);
   }
 
   getParent(): CoreEvent | undefined {
@@ -444,22 +456,6 @@ export class CoreEvent implements CoreRunner {
 
   getPriorityPointer(): CorePlayer | undefined {
     return this.game.state.getPlayer(this.priority.pointer);
-  }
-
-  getResponse(rawResponse?: CoreRawResponse): CoreResponse {
-    const response: CoreResponse = {};
-
-    for (const [player, form] of Object.entries(this.request ?? {})) {
-      const responseForm: CoreResponseForm = (response[player] = {});
-
-      for (const [field, { options }] of Object.entries(form)) {
-        responseForm[field] = (rawResponse?.[player]?.[field] ?? []).map((index) =>
-          this.game.state.parse(options[index]),
-        );
-      }
-    }
-
-    return response;
   }
 
   getResult(): boolean | undefined {
@@ -476,39 +472,40 @@ export class CoreEvent implements CoreRunner {
 
   next(rawResponse?: CoreRawResponse): CoreRunnerResult {
     if (this.finished) return wrapResult(this.result ?? true);
-    if (!validateResponse(this.request, rawResponse)) return wrapResult(this.request);
-    const response = this.getResponse(rawResponse);
+    const response = validateResponse(this.request, rawResponse);
+    if (!response) return wrapResult(this.request);
     delete this.request;
-    return this[`next${capitalize(this.phase)}`](response);
+    this.response = response;
+    return this[`next${capitalize(this.phase)}`]();
   }
 
-  nextAfter(response: CoreResponse): CoreRunnerResult {
+  nextAfter(): CoreRunnerResult {
     const timings = this.aliases
       .values()
       .map((alias) => `${CORE_AFTER_EVENT_PHASE}${capitalize(alias)}`)
       .toArray();
     timings.push(`${CORE_AFTER_EVENT_PHASE}${capitalize(this.name)}`);
-    const result = this.trigger(timings, response);
+    const result = this.trigger(timings);
     if (!result.done) return result;
     this.finished = true;
     return wrapResult(this.result ?? true);
   }
 
-  nextBefore(response: CoreResponse): CoreRunnerResult {
+  nextBefore(): CoreRunnerResult {
     const timings = this.aliases
       .values()
       .map((alias) => `${CORE_BEFORE_EVENT_PHASE}${capitalize(alias)}`)
       .toArray();
     timings.push(`${CORE_BEFORE_EVENT_PHASE}${capitalize(this.name)}`);
-    const result = this.trigger(timings, response);
+    const result = this.trigger(timings);
     if (!result.done) return result;
     this.phase = CORE_RESOLVE_EVENT_PHASE;
     this.step = 0;
     return wrapResult();
   }
 
-  nextRegister(response: CoreResponse): CoreRunnerResult {
-    if (this.subevents.size) return this.nextSubevent(response);
+  nextRegister(): CoreRunnerResult {
+    if (this.subevents.size) return this.nextSubevent();
     const instruction = this.register[this.step];
 
     if (!instruction) {
@@ -518,7 +515,7 @@ export class CoreEvent implements CoreRunner {
     }
 
     this.step++;
-    this.evaluate(instruction, response);
+    this.evaluate(instruction);
 
     if (this.result) {
       this.phase = CORE_BEFORE_EVENT_PHASE;
@@ -535,13 +532,13 @@ export class CoreEvent implements CoreRunner {
     return wrapResult(this.request);
   }
 
-  nextResolve(response: CoreResponse): CoreRunnerResult {
+  nextResolve(): CoreRunnerResult {
     if (this.priority.timings.size) {
-      const result = this.trigger(this.priority.timings.values().toArray(), response);
+      const result = this.trigger(this.priority.timings.values().toArray());
       if (!result.done) return result;
     }
 
-    if (this.subevents.size) return this.nextSubevent(response);
+    if (this.subevents.size) return this.nextSubevent();
     const instruction = this.resolve[this.step];
 
     if (!instruction) {
@@ -552,7 +549,7 @@ export class CoreEvent implements CoreRunner {
     }
 
     this.step++;
-    this.evaluate(instruction, response);
+    this.evaluate(instruction);
 
     if (isBoolean(this.result)) {
       this.phase = CORE_AFTER_EVENT_PHASE;
@@ -563,7 +560,7 @@ export class CoreEvent implements CoreRunner {
     return wrapResult(this.request);
   }
 
-  nextSubevent(response: CoreResponse): CoreRunnerResult {
+  nextSubevent(): CoreRunnerResult {
     const subevent = this.subevents.peek();
     if (!subevent) return wrapResult();
     const instruction = subevent.instructions[subevent.step];
@@ -574,7 +571,7 @@ export class CoreEvent implements CoreRunner {
     }
 
     subevent.step++;
-    this.evaluate(instruction, response);
+    this.evaluate(instruction);
 
     if (isBoolean(subevent.result)) {
       this.subevents.pop();
@@ -595,6 +592,18 @@ export class CoreEvent implements CoreRunner {
 
   runSubevent(instructions?: CoreInstruction[]): this {
     if (instructions?.length) this.subevents.push({ instructions, step: 0 });
+    return this;
+  }
+
+  setActor(actor?: CoreActor): this {
+    if (isCoreObject(actor)) {
+      this.character = actor.id;
+      if (isString(actor.controller)) this.player = actor.controller;
+    } else if (isCorePlayer(actor)) {
+      delete this.character;
+      this.player = actor.id;
+    }
+
     return this;
   }
 
@@ -636,6 +645,7 @@ export class CoreEvent implements CoreRunner {
       register,
       request,
       resolve,
+      response,
       result,
       step,
       subevents,
@@ -669,10 +679,11 @@ export class CoreEvent implements CoreRunner {
     if (isString(pointer)) data.priority.pointer = pointer;
     if (request) data.request = structuredClone(request);
     if (isBoolean(result)) data.result = result;
+    if (response) data.response = structuredClone(response);
     return data;
   }
 
-  trigger(timings: string[], response: CoreResponse): CoreRunnerResult {
+  trigger(timings: string[]): CoreRunnerResult {
     if (!this.priority.pointer) {
       const first = this.game.state.getTurnPointer() ?? this.game.state.getStartingPointer();
       if (!first) return wrapResult(false);
@@ -697,7 +708,7 @@ export class CoreEvent implements CoreRunner {
         );
 
       case 1: {
-        const id = response[this.priority.pointer]?.objects?.[0];
+        const id = this.response?.[this.priority.pointer]?.objects?.[0];
 
         if (isString(id)) {
           this.priority.character = id;
@@ -723,7 +734,7 @@ export class CoreEvent implements CoreRunner {
 
       case 2:
         if (character) {
-          const action = response[this.priority.pointer]?.action?.[0];
+          const action = this.response?.[this.priority.pointer]?.action?.[0];
 
           if (isString(action))
             /** @todo */
@@ -750,7 +761,7 @@ export class CoreEvent implements CoreRunner {
           switch (this.priority.action) {
             case CORE_USE_ACTION: {
               const object = this.game.state.getObject(
-                response[this.priority.pointer]?.objects?.find(isString),
+                this.response?.[this.priority.pointer]?.objects?.find(isString),
               );
               if (object) character.use(object);
             }

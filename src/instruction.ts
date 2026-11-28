@@ -41,7 +41,7 @@ import {
 } from "./constants/instruction.ts";
 import { CORE_OPTION_GENERIC } from "./constants/runner.ts";
 import type { CoreEvent } from "./event.ts";
-import { CoreGenericRequest, type CoreResponse } from "./runner.ts";
+import { CoreGenericRequest } from "./runner.ts";
 import { CoreTyped } from "./type.ts";
 
 const CoreInternalName = Type.Union([CoreEffectInternalName, CoreTransferInternalName]);
@@ -251,12 +251,11 @@ export const CoreInstructionOrLiteral = Type.Cyclic(
   "CoreCyclicInstructionOrLiteral",
 );
 export type CoreInstructionOrLiteral = Type.Static<typeof CoreInstructionOrLiteral>;
-type CoreInternalHandler = (event: CoreEvent, response?: CoreResponse) => unknown;
+type CoreInternalHandler = (event: CoreEvent) => unknown;
 export type CoreInternalHandlers = Record<CoreInternalName, CoreInternalHandler>;
 type CoreInstructionHandler<TInstruction extends CoreInstruction> = (
   event: CoreEvent,
   instruction: TInstruction,
-  response?: CoreResponse,
 ) => unknown;
 export type CoreInstructionHandlers = {
   [K in CoreInstruction["type"]]: CoreInstructionHandler<Extract<CoreInstruction, { type: K }>>;

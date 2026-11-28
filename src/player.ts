@@ -9,6 +9,7 @@ import {
 import {
   CORE_AFTER_SIDE,
   CORE_BEFORE_SIDE,
+  CORE_BUFFER_ZONE,
   CORE_DECK_ZONE,
   CORE_EXTRA_ZONE,
   CORE_HAND_ZONE,
@@ -85,13 +86,16 @@ export class CorePlayer {
     if (count <= 0) return;
     const objects = this.getTopDeck(count);
     if (objects.length)
-      return this.game.transfer([{ objects, position: { zone: CORE_HAND_ZONE, player: this.id } }]);
+      return this.game.transfer(
+        [{ objects, position: { zone: CORE_HAND_ZONE, player: this.id } }],
+        this,
+      );
   }
 
   endPhase(): CoreEvent {
-    return this.game.state.run(
-      new CoreEvent(this.game, { ...CoreEventOptionsValidator.Parse(endPhase), player: this.id }),
-    );
+    return this.game.state
+      .run(new CoreEvent(this.game, CoreEventOptionsValidator.Parse(endPhase)))
+      .setActor(this);
   }
 
   getAllCharacters(): CoreObject[] {
@@ -141,21 +145,29 @@ export class CorePlayer {
   }
 
   mainPhase(): CoreEvent {
-    return this.game.state.run(
-      new CoreEvent(this.game, { ...CoreEventOptionsValidator.Parse(mainPhase), player: this.id }),
-    );
+    return this.game.state
+      .run(new CoreEvent(this.game, CoreEventOptionsValidator.Parse(mainPhase)))
+      .setActor(this);
+  }
+
+  stage(objects: CoreObject[]): CoreEvent | undefined {
+    if (objects.length)
+      return this.game.transfer(
+        [{ objects: objects.map(getID), position: { zone: CORE_BUFFER_ZONE } }],
+        this,
+      );
   }
 
   startPhase(): CoreEvent {
-    return this.game.state.run(
-      new CoreEvent(this.game, { ...CoreEventOptionsValidator.Parse(startPhase), player: this.id }),
-    );
+    return this.game.state
+      .run(new CoreEvent(this.game, CoreEventOptionsValidator.Parse(startPhase)))
+      .setActor(this);
   }
 
   turn(): CoreEvent {
-    return this.game.state.run(
-      new CoreEvent(this.game, { ...CoreEventOptionsValidator.Parse(turn), player: this.id }),
-    );
+    return this.game.state
+      .run(new CoreEvent(this.game, CoreEventOptionsValidator.Parse(turn)))
+      .setActor(this);
   }
 
   toJSON(): CorePlayerData {

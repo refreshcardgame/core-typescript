@@ -77,9 +77,9 @@ export class CoreGame implements CoreRunner {
     return this.state.run(new CoreEvent(this, CoreEventOptionsValidator.Parse(initial)));
   }
 
-  next(response?: CoreRawResponse): CoreRunnerResult {
+  next(rawResponse?: CoreRawResponse): CoreRunnerResult {
     if (!this.started) return wrapResult();
-    const result = this.state.getCurrentEvent()?.next(response);
+    const result = this.state.getCurrentEvent()?.next(rawResponse);
     if (!result) return wrapResult();
     this.version++;
     if (!result.done) return result;
@@ -134,13 +134,15 @@ export class CoreGame implements CoreRunner {
     return this;
   }
 
-  transfer(destinations: CoreDestination[]): CoreEvent | undefined {
+  transfer(destinations: CoreDestination[], actor?: CoreActor): CoreEvent | undefined {
     if (destinations.length)
-      return this.state.run(
-        new CoreEvent(this, {
-          ...CoreEventOptionsValidator.Parse(transfer),
-          variables: { destinations },
-        }),
-      );
+      return this.state
+        .run(
+          new CoreEvent(this, {
+            ...CoreEventOptionsValidator.Parse(transfer),
+            variables: { destinations },
+          }),
+        )
+        .setActor(actor);
   }
 }
