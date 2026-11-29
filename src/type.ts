@@ -27,7 +27,7 @@ export type CoreNamed = Type.Static<typeof CoreNamed>;
 
 export function isCustomObject(value: unknown): value is object {
   if (!isObject(value)) return false;
-  const prototype = Object.getPrototypeOf(value);
+  const prototype: unknown = Object.getPrototypeOf(value);
   return prototype !== Object.prototype && prototype !== null;
 }
 

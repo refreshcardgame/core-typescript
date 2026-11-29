@@ -29,6 +29,10 @@ import {
   CoreRegisterPhase,
   CoreResolvePhase,
 } from "./constants/event.ts";
+import {
+  CORE_DELETE_INSTRUCTION_TYPE,
+  CORE_VARIABLE_INSTRUCTION_TYPE,
+} from "./constants/instruction.ts";
 import { CORE_BUFFER_ZONE } from "./constants/position.ts";
 import type { CoreGame } from "./game.ts";
 import {
@@ -82,7 +86,7 @@ export const CoreSubevent = Type.Object({
 });
 export type CoreSubevent = Type.Static<typeof CoreSubevent>;
 export const CoreEventData = Type.Interface([CoreEventPayload, CoreNamed], {
-  after: Type.Optional(CoreInstruction),
+  after: Type.Array(CoreInstruction),
   aliases: Type.Array(Type.String()),
   character: Type.Optional(Type.String()),
   finished: Type.Boolean(),
@@ -158,20 +162,34 @@ const internals: CoreInternalHandlers = {
     const destinations = event.getVariable("destinations");
     if (!Array.isArray(destinations)) return 0;
     let count = 0;
-    const staged: string[] = [];
+    const staged: CoreObject[] = [];
 
     for (const { objects, position, index } of destinations.filter(isDestination)) {
-      count += event.game.state.transfer(event.game.state.getObjects(objects), position, index);
-      if (position.zone === CORE_BUFFER_ZONE) staged.push(...objects);
+      const transfering = event.game.state.getObjects(objects);
+      count += event.game.state.transfer(transfering, position, index);
+      if (position.zone === CORE_BUFFER_ZONE) staged.push(...transfering);
     }
 
     /** @todo */
+    if (staged.length) {
+      event.setVariable("staged", staged);
+      event.after.push({
+        type: CORE_DELETE_INSTRUCTION_TYPE,
+        objects: { type: CORE_VARIABLE_INSTRUCTION_TYPE, name: "staged" },
+      });
+    }
+
     return count;
   },
 };
 const instructions: CoreInstructionHandlers = {
   add: (event, { left, right }) => Number(event.evaluate(left)) + Number(event.evaluate(right)),
   and: (event, { left, right }) => event.evaluate(left) && event.evaluate(right),
+  character: (event) => event.getCharacter(),
+  delete: (event, { objects }) => {
+    const evaluated = event.evaluate(objects);
+    if (Array.isArray(evaluated)) return event.game.deleteObjects(evaluated.filter(isCoreObject));
+  },
   draw: (event, instruction) => {
     if ("actor" in instruction) {
       const evaluatedActor = event.evaluate(instruction.actor);
@@ -264,6 +282,7 @@ const instructions: CoreInstructionHandlers = {
     Number(event.evaluate(left)) * Number(event.evaluate(right)),
   not: (event, { value }) => !event.evaluate(value),
   notEqual: (event, { left, right }) => event.evaluate(left) !== event.evaluate(right),
+  // oxlint-disable-next-line typescript/prefer-nullish-coalescing
   or: (event, { left, right }) => event.evaluate(left) || event.evaluate(right),
   phase: (event, { name, player }) => {
     const evaluated = event.evaluate(player);
@@ -334,7 +353,7 @@ const instructions: CoreInstructionHandlers = {
 };
 
 export class CoreEvent implements CoreRunner {
-  after?: CoreInstruction;
+  after: CoreInstruction[];
   aliases: Set<string>;
   character?: string;
   game: CoreGame;
@@ -389,7 +408,7 @@ export class CoreEvent implements CoreRunner {
     this.game = game;
     this.name = name;
     this.id = id ?? this.game.state.random.generateID(this.type, name);
-    if (after) this.after = after;
+    this.after = after ?? [];
     this.aliases = new Set(aliases);
     if (isString(character)) this.character = character;
     this.finished = finished ?? false;
@@ -650,6 +669,7 @@ export class CoreEvent implements CoreRunner {
       variables,
     } = this;
     const data: CoreEventData = {
+      after: structuredClone(after),
       aliases: aliases.values().toArray(),
       finished,
       id,
@@ -668,7 +688,6 @@ export class CoreEvent implements CoreRunner {
       subevents: subevents.toArray(),
       variables: Object.fromEntries(variables.entries().map(([key, value]) => [key, value])),
     };
-    if (after) data.after = structuredClone(after);
     if (isString(character)) data.character = character;
     if (isString(parent)) data.parent = parent;
     if (isString(player)) data.player = player;

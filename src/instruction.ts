@@ -3,6 +3,8 @@ import { Value } from "typebox/value";
 import {
   CoreAddInstructionType,
   CoreAndInstructionType,
+  CoreCharacterInstructionType,
+  CoreDeleteInstructionType,
   CoreDrawInstructionType,
   CoreEffectInternalName,
   CoreEndPhaseName,
@@ -56,6 +58,10 @@ const CoreInstructionDefs = {
   CoreCyclicAndInstruction: Type.Interface([Type.Call(CoreTyped, [CoreAndInstructionType])], {
     left: CoreCyclicInstructionOrLiteralRef,
     right: CoreCyclicInstructionOrLiteralRef,
+  }),
+  CoreCyclicCharacterInstruction: Type.Call(CoreTyped, [CoreCharacterInstructionType]),
+  CoreCyclicDeleteInstruction: Type.Interface([Type.Call(CoreTyped, [CoreDeleteInstructionType])], {
+    objects: CoreCyclicInstructionRef,
   }),
   CoreCyclicSingleDrawInstruction: Type.Interface(
     [Type.Call(CoreTyped, [CoreDrawInstructionType])],
@@ -204,6 +210,8 @@ const CoreInstructionDefs = {
   CoreCyclicInstruction: Type.Union([
     Type.Ref("CoreCyclicAddInstruction"),
     Type.Ref("CoreCyclicAndInstruction"),
+    Type.Ref("CoreCyclicCharacterInstruction"),
+    Type.Ref("CoreCyclicDeleteInstruction"),
     Type.Ref("CoreCyclicSingleDrawInstruction"),
     Type.Ref("CoreCyclicMultipleDrawInstruction"),
     Type.Ref("CoreCyclicEqualInstruction"),

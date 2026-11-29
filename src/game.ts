@@ -95,7 +95,7 @@ export class CoreGame implements CoreRunner {
     this.version++;
     if (!result.done) return result;
     this.state.stack.pop();
-    event?.evaluate(event.after);
+    event?.after.forEach((instruction) => event.evaluate(instruction));
     return wrapResult();
   }
 
