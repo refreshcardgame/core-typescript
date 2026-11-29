@@ -4,10 +4,9 @@ import { Compile } from "typebox/schema";
 import { CoreColor } from "./color.ts";
 import { CORE_CARD_TYPE, CoreCardType } from "./constants/card.ts";
 import type { CoreGame } from "./game.ts";
-import { CoreTypedIdentifiable } from "./identifiable.ts";
 import type { CoreObject } from "./object.ts";
 import type { CorePlayer } from "./player.ts";
-import { CoreNamed } from "./type.ts";
+import { CoreNamed, CoreTypedIdentifiable } from "./type.ts";
 
 export const CoreCardPayload = Type.Call(CoreTypedIdentifiable, [CoreCardType]);
 export type CoreCardPayload = Type.Static<typeof CoreCardPayload>;

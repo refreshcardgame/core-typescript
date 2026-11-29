@@ -13,7 +13,6 @@ import { CoreEvent, CoreEventOptionsValidator } from "./event.ts";
 import initial from "./events/initial.json" with { type: "json" };
 import round from "./events/round.json" with { type: "json" };
 import transfer from "./events/transfer.json" with { type: "json" };
-import { getID } from "./identifiable.ts";
 import { CoreTuple } from "./math.ts";
 import { CoreObject } from "./object.ts";
 import type { CorePlayer } from "./player.ts";
@@ -25,6 +24,7 @@ import {
   type CoreRunnerResult,
 } from "./runner.ts";
 import { CoreState, type CoreStateOptions } from "./state.ts";
+import { getID } from "./type.ts";
 
 export interface CoreGameOptions {
   definition?: CoreDefinitionOptions;

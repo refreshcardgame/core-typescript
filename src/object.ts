@@ -9,10 +9,9 @@ import { CORE_FIELD_ZONE } from "./constants/position.ts";
 import { CoreEvent, CoreEventOptionsValidator } from "./event.ts";
 import effect from "./events/effect.json" with { type: "json" };
 import type { CoreGame } from "./game.ts";
-import { CoreTypedIdentifiable } from "./identifiable.ts";
 import type { CorePlayer } from "./player.ts";
 import { CorePosition } from "./position.ts";
-import { CoreNamed } from "./type.ts";
+import { CoreNamed, CoreTypedIdentifiable } from "./type.ts";
 
 export const CoreObjectPayload = Type.Call(CoreTypedIdentifiable, [CoreObjectType]);
 export type CoreObjectPayload = Type.Static<typeof CoreObjectPayload>;

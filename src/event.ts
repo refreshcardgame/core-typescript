@@ -35,7 +35,6 @@ import {
 } from "./constants/instruction.ts";
 import { CORE_BUFFER_ZONE } from "./constants/position.ts";
 import type { CoreGame } from "./game.ts";
-import { CoreTypedIdentifiable } from "./identifiable.ts";
 import {
   CoreInstruction,
   CoreInstructionOrLiteral,
@@ -58,7 +57,14 @@ import {
   type CoreRunner,
   type CoreRunnerResult,
 } from "./runner.ts";
-import { CoreNamed, isCoreObject, isCorePlayer, isDefined, serialize } from "./type.ts";
+import {
+  CoreNamed,
+  CoreTypedIdentifiable,
+  isCoreObject,
+  isCorePlayer,
+  isDefined,
+  serialize,
+} from "./type.ts";
 
 export const CoreEventPayload = Type.Call(CoreTypedIdentifiable, [CoreEventType]);
 export type CoreEventPayload = Type.Static<typeof CoreEventPayload>;

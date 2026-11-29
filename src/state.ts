@@ -12,12 +12,6 @@ import {
 } from "./constants/position.ts";
 import { CoreEvent, CoreEventData, CoreEventOptions } from "./event.ts";
 import type { CoreGame } from "./game.ts";
-import {
-  getID,
-  isObtainableIdentifiable,
-  type CoreObtainable,
-  type CoreTypedIdentifiable,
-} from "./identifiable.ts";
 import { toRotated } from "./iterator.ts";
 import { CoreTuple } from "./math.ts";
 import { CoreObject, CoreObjectData, CoreObjectOptions } from "./object.ts";
@@ -29,7 +23,13 @@ import {
   type CorePosition,
 } from "./position.ts";
 import { CoreRandom, CoreRandomData, CoreRandomOptions } from "./random.ts";
-import { isDefined } from "./type.ts";
+import {
+  getID,
+  isDefined,
+  isObtainableIdentifiable,
+  type CoreObtainable,
+  type CoreTypedIdentifiable,
+} from "./type.ts";
 
 export const CoreStateData = Type.Object({
   buffer: Type.Array(Type.String()),

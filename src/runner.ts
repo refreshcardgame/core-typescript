@@ -1,11 +1,11 @@
 import { isBoolean } from "lodash-es";
 import { Type } from "typebox";
 import { CORE_OPTION_GENERIC } from "./constants/runner.ts";
-import { getID } from "./identifiable.ts";
 import { CoreRange } from "./math.ts";
 import type { CoreObject } from "./object.ts";
 import type { CorePlayer } from "./player.ts";
 import type { CoreCall, CoreEquals } from "./type.ts";
+import { getID } from "./type.ts";
 
 export const CoreOptionGeneric = Type.Parameter(
   CORE_OPTION_GENERIC,
