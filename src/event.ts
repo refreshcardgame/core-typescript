@@ -35,6 +35,7 @@ import {
 } from "./constants/instruction.ts";
 import { CORE_BUFFER_ZONE } from "./constants/position.ts";
 import type { CoreGame } from "./game.ts";
+import { CoreTypedIdentifiable } from "./identifiable.ts";
 import {
   CoreInstruction,
   CoreInstructionOrLiteral,
@@ -43,7 +44,6 @@ import {
   type CoreInternalHandlers,
 } from "./instruction.ts";
 import type { CoreObject } from "./object.ts";
-import { CoreTypedPayload } from "./payload.ts";
 import type { CorePlayer } from "./player.ts";
 import { isDestination } from "./position.ts";
 import {
@@ -60,7 +60,7 @@ import {
 } from "./runner.ts";
 import { CoreNamed, isCoreObject, isCorePlayer, isDefined, serialize } from "./type.ts";
 
-export const CoreEventPayload = Type.Call(CoreTypedPayload, [CoreEventType]);
+export const CoreEventPayload = Type.Call(CoreTypedIdentifiable, [CoreEventType]);
 export type CoreEventPayload = Type.Static<typeof CoreEventPayload>;
 const CoreEventPhase = Type.Union([
   CoreAfterPhase,

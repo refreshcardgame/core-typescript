@@ -4,12 +4,12 @@ import { Compile } from "typebox/schema";
 import { CoreColor } from "./color.ts";
 import { CORE_CARD_TYPE, CoreCardType } from "./constants/card.ts";
 import type { CoreGame } from "./game.ts";
+import { CoreTypedIdentifiable } from "./identifiable.ts";
 import type { CoreObject } from "./object.ts";
-import { CoreTypedPayload } from "./payload.ts";
 import type { CorePlayer } from "./player.ts";
 import { CoreNamed } from "./type.ts";
 
-export const CoreCardPayload = Type.Call(CoreTypedPayload, [CoreCardType]);
+export const CoreCardPayload = Type.Call(CoreTypedIdentifiable, [CoreCardType]);
 export type CoreCardPayload = Type.Static<typeof CoreCardPayload>;
 export const CoreCardInformation = Type.Interface([CoreNamed], {
   attack: Type.Optional(Type.Number()),

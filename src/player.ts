@@ -21,12 +21,12 @@ import mainPhase from "./events/phases/main.json" with { type: "json" };
 import startPhase from "./events/phases/start.json" with { type: "json" };
 import turn from "./events/turn.json" with { type: "json" };
 import type { CoreGame } from "./game.ts";
+import { CoreTypedIdentifiable, getID } from "./identifiable.ts";
 import { takeRight } from "./iterator.ts";
 import type { CoreObject } from "./object.ts";
-import { CoreTypedPayload, getID } from "./payload.ts";
 import { type CoreObjectIndex, type CorePlayerZone } from "./position.ts";
 
-export const CorePlayerPayload = Type.Call(CoreTypedPayload, [CorePlayerType]);
+export const CorePlayerPayload = Type.Call(CoreTypedIdentifiable, [CorePlayerType]);
 export type CorePlayerPayload = Type.Static<typeof CorePlayerPayload>;
 export const CorePlayerStarting = Type.Object({
   characters: Type.Array(Type.Number()),

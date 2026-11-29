@@ -12,15 +12,15 @@ import {
 } from "./constants/position.ts";
 import { CoreEvent, CoreEventData, CoreEventOptions } from "./event.ts";
 import type { CoreGame } from "./game.ts";
+import {
+  getID,
+  isObtainableIdentifiable,
+  type CoreObtainable,
+  type CoreTypedIdentifiable,
+} from "./identifiable.ts";
 import { toRotated } from "./iterator.ts";
 import { CoreTuple } from "./math.ts";
 import { CoreObject, CoreObjectData, CoreObjectOptions } from "./object.ts";
-import {
-  getID,
-  isObtainablePayload,
-  type CoreObtainable,
-  type CoreTypedPayload,
-} from "./payload.ts";
 import { CorePlayer, CorePlayerData, CorePlayerOptions } from "./player.ts";
 import {
   CoreFieldLocation,
@@ -134,7 +134,7 @@ export class CoreState {
   get<TObtainable extends CoreObtainable>({
     id,
     type,
-  }: CoreTypedPayload<TObtainable["type"]>): TObtainable | undefined {
+  }: CoreTypedIdentifiable<TObtainable["type"]>): TObtainable | undefined {
     return this[`${type}s`]?.get(id) as TObtainable | undefined;
   }
 
@@ -202,7 +202,7 @@ export class CoreState {
   }
 
   parse(value: unknown): unknown {
-    if (isObtainablePayload(value)) return this.get(value);
+    if (isObtainableIdentifiable(value)) return this.get(value);
     if (Array.isArray(value)) return value.map((v) => this.parse(v));
     return value;
   }
