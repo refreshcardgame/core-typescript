@@ -15,7 +15,7 @@ import round from "./events/round.json" with { type: "json" };
 import transfer from "./events/transfer.json" with { type: "json" };
 import { CoreTuple } from "./math.ts";
 import { CoreObject } from "./object.ts";
-import type { CorePlayer } from "./player.ts";
+import { CorePlayer } from "./player.ts";
 import { type CoreDestination } from "./position.ts";
 import {
   wrapResult,
@@ -24,7 +24,7 @@ import {
   type CoreRunnerResult,
 } from "./runner.ts";
 import { CoreState, type CoreStateOptions } from "./state.ts";
-import { getID } from "./type.ts";
+import { getID, registry } from "./type.ts";
 
 export interface CoreGameOptions {
   definition?: CoreDefinitionOptions;
@@ -32,6 +32,11 @@ export interface CoreGameOptions {
   state: CoreStateOptions;
   version?: bigint;
 }
+
+registry.set("CoreCard", CoreCard);
+registry.set("CoreEvent", CoreEvent);
+registry.set("CoreObject", CoreObject);
+registry.set("CorePlayer", CorePlayer);
 
 export class CoreGame implements CoreRunner {
   definition: CoreDefinition;

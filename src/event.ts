@@ -442,7 +442,7 @@ export class CoreEvent implements CoreRunner {
 
   canTrigger(effect?: string): boolean {
     const definition = this.game.definition.getEffectDefinition(effect);
-    return !!definition && Boolean(this.evaluate(definition.trigger));
+    return isDefined(definition) && Boolean(this.evaluate(definition.trigger));
   }
 
   clearPriority(result: boolean): CoreRunnerResult {

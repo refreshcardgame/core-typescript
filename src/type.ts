@@ -1,4 +1,5 @@
-import { isObject, isUndefined } from "lodash-es";
+import { isUndefined } from "lodash-es";
+import type { Constructor } from "type-fest";
 import { Type } from "typebox";
 import { Check } from "typebox/value";
 import { CORE_CARD_TYPE } from "./constants/card.ts";
@@ -49,22 +50,20 @@ export type CoreObtainable = {
 export type CoreObtainableType = CoreObtainable["type"];
 export type CoreObtainableIdentifiable = CoreTypedIdentifiable<CoreObtainableType>;
 
+export const registry = new Map<string, Constructor<CoreObtainable>>();
+
 export function getID({ id }: CoreIdentifiable): string {
   return id;
 }
 
-export function isCustomObject(value: unknown): value is object {
-  if (!isObject(value)) return false;
-  const prototype: unknown = Object.getPrototypeOf(value);
-  return prototype !== Object.prototype && prototype !== null;
-}
-
 export function isCoreObject(value: unknown): value is CoreObject {
-  return isCustomObject(value) && isTypedIdentifiable(value) && value.type === CORE_OBJECT_TYPE;
+  const constructor = registry.get("CoreObject");
+  return isDefined(constructor) && value instanceof constructor;
 }
 
 export function isCorePlayer(value: unknown): value is CorePlayer {
-  return isCustomObject(value) && isTypedIdentifiable(value) && value.type === CORE_PLAYER_TYPE;
+  const constructor = registry.get("CorePlayer");
+  return isDefined(constructor) && value instanceof constructor;
 }
 
 export function isDefined<T>(value: T | undefined): value is T {
