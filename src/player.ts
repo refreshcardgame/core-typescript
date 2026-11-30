@@ -183,24 +183,25 @@ export class CorePlayer {
     objects: CoreObject | CoreObject[],
     zone: CorePlayerZone,
     { side, target }: CoreObjectIndex = { side: CORE_AFTER_SIDE },
-  ): number {
+  ): CoreObject[] {
     if (!Array.isArray(objects)) objects = [objects];
 
     for (const object of objects) {
       this[zone].delete(object.id);
-      object.position = { player: this.id, zone };
+      if (object.position?.zone !== zone || object.position.player !== this.id)
+        object.position = { player: this.id, zone };
     }
 
     if (!target) {
       this[zone][side === CORE_BEFORE_SIDE ? "unshiftMany" : "pushMany"](objects.map(getID));
-      return objects.length;
+      return objects.slice();
     }
 
     const node = this[zone].getNode(this.game.state.getObject(target)?.id);
 
     if (!node) {
       this[zone][side === CORE_BEFORE_SIDE ? "unshiftMany" : "pushMany"](objects.map(getID));
-      return objects.length;
+      return objects.slice();
     }
 
     if (side === CORE_BEFORE_SIDE)
@@ -212,12 +213,12 @@ export class CorePlayer {
         this[zone].addAfter(node, id);
       }
 
-    return objects.length;
+    return objects.slice();
   }
 
-  transferOut(objects: CoreObject | CoreObject[]): number {
+  transferOut(objects: CoreObject | CoreObject[]): CoreObject[] {
     if (!Array.isArray(objects)) objects = [objects];
-    let count = 0;
+    const result: CoreObject[] = [];
 
     for (const object of objects) {
       switch (object.position?.zone) {
@@ -227,10 +228,10 @@ export class CorePlayer {
         case CORE_RECYCLE_ZONE:
           if (!this[object.position.zone].delete(object.id)) continue;
           delete object.position;
-          count++;
+          result.push(object);
       }
     }
 
-    return count;
+    return result;
   }
 }

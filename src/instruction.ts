@@ -313,12 +313,16 @@ const internals: CoreInternalHandlers = {
   transfer: (event) => {
     const destinations = event.getVariable("destinations");
     if (!Array.isArray(destinations)) return 0;
-    let count = 0;
+    const result: CoreObject[] = [];
     const staged: CoreObject[] = [];
 
     for (const { objects, position, index } of destinations.filter(isDestination)) {
-      const transfering = event.game.state.getObjects(objects);
-      count += event.game.state.transfer(transfering, position, index);
+      const transfering = event.game.state.transfer(
+        event.game.state.getObjects(objects).filter(({ position }) => !position),
+        position,
+        index,
+      );
+      result.push(...transfering);
       if (position.zone === CORE_BUFFER_ZONE) staged.push(...transfering);
     }
 
@@ -331,7 +335,7 @@ const internals: CoreInternalHandlers = {
       });
     }
 
-    return count;
+    return result;
   },
 };
 export const instructions: CoreInstructionHandlers = {

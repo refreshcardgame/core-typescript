@@ -1,3 +1,4 @@
+import { DoublyLinkedList } from "data-structure-typed";
 import { isUndefined } from "lodash-es";
 import type { Constructor } from "type-fest";
 import { Type } from "typebox";
@@ -91,6 +92,10 @@ export function serialize(value: unknown): unknown {
   if (isObtainableIdentifiable(value)) return toTypedIdentifiable(value);
   if (Array.isArray(value)) return value.map(serialize);
   return structuredClone(value);
+}
+
+export function stubDoublyLinkedList(): DoublyLinkedList {
+  return new DoublyLinkedList();
 }
 
 export function toTypedIdentifiable<TType extends string>(
