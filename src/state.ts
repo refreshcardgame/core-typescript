@@ -138,11 +138,8 @@ export class CoreState {
     return this[`${type}s`]?.get(id) as TObtainable | undefined;
   }
 
-  getAllPlayers(): CorePlayer[] {
-    const turnPointer = this.getTurnPointer();
-    return this.getPlayers(
-      (turnPointer ? toRotated(this.order, turnPointer.id) : this.order).toArray(),
-    );
+  getAllPlayers(first = this.getTurnPointer()): CorePlayer[] {
+    return this.getPlayers((first ? toRotated(this.order, first.id) : this.order).toArray());
   }
 
   getCard(id?: string): CoreCard | undefined {

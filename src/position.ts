@@ -1,5 +1,5 @@
 import { Type } from "typebox";
-import { Value } from "typebox/value";
+import { Check } from "typebox/value";
 import {
   CORE_DECK_ZONE,
   CORE_EXTRA_ZONE,
@@ -68,11 +68,11 @@ export const CoreDestination = Type.Object({
 export type CoreDestination = Type.Static<typeof CoreDestination>;
 
 export function isDestination(value: unknown): value is CoreDestination {
-  return Value.Check(CoreDestination, value);
+  return Check(CoreDestination, value);
 }
 
 export function isPosition(value: unknown): value is CorePosition {
-  return Value.Check(CorePosition, value);
+  return Check(CorePosition, value);
 }
 
 export function isSamePosition(a?: CorePosition, b?: CorePosition): boolean {
