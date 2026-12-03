@@ -165,7 +165,7 @@ export class CoreEvent implements CoreRunner {
   ) {
     this.game = game;
     this.name = name;
-    this.id = id ?? this.game.state.random.generateID(this.type, name);
+    this.id = id ?? this.game.generateID(this.type, name);
     this.after = after ?? [];
     this.aliases = new Set(aliases);
     if (isString(character)) this.character = character;

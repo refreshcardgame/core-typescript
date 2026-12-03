@@ -37,10 +37,6 @@ export class CoreRandom {
     });
   }
 
-  generateID(type: string, name: string): string {
-    return `${type}-${name}-${crypto.randomUUID()}`;
-  }
-
   shuffle<TList extends DoublyLinkedList | SinglyLinkedList>(list: TList): TList {
     const array = this.random.shuffle(list.toArray());
     list.clear();

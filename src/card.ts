@@ -49,7 +49,7 @@ export class CoreCard {
   ) {
     this.game = game;
     this.name = name;
-    this.id = id ?? this.game.state.random.generateID(this.type, name);
+    this.id = id ?? this.game.generateID(this.type, name);
     if (isNumber(attack)) this.attack = attack;
     this.colors = colors ?? [];
     if (isNumber(defense)) this.defense = defense;

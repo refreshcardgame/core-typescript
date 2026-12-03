@@ -24,7 +24,7 @@ import {
   type CoreRunnerResult,
 } from "./runner.ts";
 import { CoreState, type CoreStateOptions } from "./state.ts";
-import { getID, registry } from "./type.ts";
+import { getID, registry, snowflake } from "./type.ts";
 
 export interface CoreGameOptions {
   definition?: CoreDefinitionOptions;
@@ -86,6 +86,10 @@ export class CoreGame implements CoreRunner {
     }
 
     return this.transfer(destinations);
+  }
+
+  generateID(type: string, ...names: string[]): string {
+    return `${type}-${names.join("-")}-${snowflake.generate().toString()}`;
   }
 
   initial(): CoreEvent {

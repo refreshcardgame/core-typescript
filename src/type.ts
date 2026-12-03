@@ -1,3 +1,4 @@
+import { Snowflake } from "@sapphire/snowflake";
 import { DoublyLinkedList } from "data-structure-typed";
 import { isUndefined } from "lodash-es";
 import type { Constructor } from "type-fest";
@@ -7,7 +8,7 @@ import { CORE_CARD_TYPE } from "./constants/card.ts";
 import { CORE_EVENT_TYPE } from "./constants/event.ts";
 import { CORE_OBJECT_TYPE } from "./constants/object.ts";
 import { CORE_PLAYER_TYPE } from "./constants/player.ts";
-import { CORE_TYPE_GENERIC } from "./constants/type.ts";
+import { CORE_EPOCH, CORE_TYPE_GENERIC } from "./constants/type.ts";
 import type { CoreObject } from "./object.ts";
 import type { CorePlayer } from "./player.ts";
 import type { CoreState } from "./state.ts";
@@ -52,6 +53,7 @@ export type CoreObtainableType = CoreObtainable["type"];
 export type CoreObtainableIdentifiable = CoreTypedIdentifiable<CoreObtainableType>;
 
 export const registry = new Map<string, Constructor<CoreObtainable>>();
+export const snowflake = new Snowflake(CORE_EPOCH);
 
 export function getID({ id }: CoreIdentifiable): string {
   return id;
