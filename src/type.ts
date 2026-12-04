@@ -100,6 +100,10 @@ export function stubDoublyLinkedList(): DoublyLinkedList {
   return new DoublyLinkedList();
 }
 
+export function stubZero(): 0 {
+  return 0;
+}
+
 export function toTypedIdentifiable<TType extends string>(
   identifiable: CoreTypedIdentifiable<TType>,
 ): CoreTypedIdentifiable<TType> {

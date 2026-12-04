@@ -1,6 +1,6 @@
 import { isNumber, isString } from "lodash-es";
 import { Type } from "typebox";
-import { CoreCardInformation, type CoreCard } from "./card.ts";
+import { CoreCardInformation, CoreCardOptions, type CoreCard } from "./card.ts";
 import type { CoreColor } from "./color.ts";
 import { CORE_CHARACTER_CARD_TYPE } from "./constants/card.ts";
 import { CORE_USAGE_ALIAS } from "./constants/event.ts";
@@ -10,7 +10,7 @@ import { CoreEvent, CoreEventOptionsValidator } from "./event.ts";
 import effect from "./events/effect.json" with { type: "json" };
 import type { CoreGame } from "./game.ts";
 import type { CorePlayer } from "./player.ts";
-import { CorePosition } from "./position.ts";
+import { CoreFieldPosition, CorePosition } from "./position.ts";
 import { CoreNamed, CoreTypedIdentifiable } from "./type.ts";
 
 export const CoreObjectPayload = Type.Call(CoreTypedIdentifiable, [CoreObjectType]);
@@ -20,6 +20,7 @@ export const CoreObjectInformation = Type.Interface([CoreCardInformation], {
   controller: Type.Optional(Type.String()),
   parent: Type.Optional(Type.String()),
   position: Type.Optional(CorePosition),
+  virtual: Type.Boolean(),
 });
 export type CoreObjectInformation = Type.Static<typeof CoreObjectInformation>;
 export const CoreObjectData = Type.Intersect([CoreObjectInformation, CoreObjectPayload]);
@@ -45,6 +46,7 @@ export class CoreObject {
   type = CORE_OBJECT_TYPE;
   types: Set<string>;
   usage?: string;
+  virtual: boolean;
 
   constructor(
     game: CoreGame,
@@ -61,6 +63,7 @@ export class CoreObject {
       position,
       types,
       usage,
+      virtual,
     }: CoreObjectOptions,
   ) {
     this.game = game;
@@ -76,13 +79,10 @@ export class CoreObject {
     if (position) this.position = position;
     this.types = new Set(types);
     if (isString(usage)) this.usage = usage;
+    this.virtual = virtual ?? false;
   }
 
-  static from(
-    // oxlint-disable-next-line typescript/no-invalid-void-type
-    this: void,
-    card: CoreCard,
-  ): CoreObject {
+  static from = (card: CoreCard): CoreObject => {
     const { attack, colors, defense, game, id, name, owner, types } = card;
     const options: CoreObjectOptions = {
       cards: [id],
@@ -96,7 +96,10 @@ export class CoreObject {
     const object = new CoreObject(game, options);
     card.object = object.id;
     return object;
-  }
+  };
+
+  static fromVirtual = (game: CoreGame, definition: CoreCardOptions): CoreObject =>
+    new CoreObject(game, { ...definition, virtual: true });
 
   draw(count: number): CoreEvent | undefined {
     if (this.isActiveCharacter()) return this.getController()?.draw(count)?.setActor(this);
@@ -127,7 +130,7 @@ export class CoreObject {
     return this.game.state.getPlayer(this.owner);
   }
 
-  isActiveCharacter(): boolean {
+  isActiveCharacter(): this is { position: CoreFieldPosition } {
     return this.position?.zone === CORE_FIELD_ZONE && this.types.has(CORE_CHARACTER_CARD_TYPE);
   }
 
@@ -150,8 +153,17 @@ export class CoreObject {
       type,
       types,
       usage,
+      virtual,
     } = this;
-    const data: CoreObjectData = { cards, colors, id, name, type, types: types.values().toArray() };
+    const data: CoreObjectData = {
+      cards,
+      colors,
+      id,
+      name,
+      type,
+      types: types.values().toArray(),
+      virtual,
+    };
     if (isNumber(attack)) data.attack = attack;
     if (isString(controller)) data.controller = controller;
     if (isNumber(defense)) data.defense = defense;

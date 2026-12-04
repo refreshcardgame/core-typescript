@@ -1,5 +1,5 @@
 import { DoublyLinkedList } from "data-structure-typed";
-import { isNumber, isString } from "lodash-es";
+import { isString } from "lodash-es";
 import { Type } from "typebox";
 import {
   CORE_INITIAL_PLAYER_INTEGRITY,
@@ -29,17 +29,17 @@ import { CoreTypedIdentifiable, getID } from "./type.ts";
 export const CorePlayerPayload = Type.Call(CoreTypedIdentifiable, [CorePlayerType]);
 export type CorePlayerPayload = Type.Static<typeof CorePlayerPayload>;
 export const CorePlayerStarting = Type.Object({
-  characters: Type.Array(Type.Number()),
   deck: Type.Array(Type.String()),
   extra: Type.Array(Type.String()),
+  main: Type.Optional(Type.Number()),
 });
 export type CorePlayerStarting = Type.Static<typeof CorePlayerStarting>;
 export const CorePlayerData = Type.Interface([CorePlayerPayload], {
-  characters: Type.Array(Type.String()),
   deck: Type.Array(Type.String()),
   extra: Type.Array(Type.String()),
   hand: Type.Array(Type.String()),
   integrity: Type.Number(),
+  main: Type.Optional(Type.String()),
   recycle: Type.Array(Type.String()),
   starting: CorePlayerStarting,
 });
@@ -51,35 +51,30 @@ export const CorePlayerOptions = Type.Intersect([
 export type CorePlayerOptions = Type.Static<typeof CorePlayerOptions>;
 
 export class CorePlayer {
-  characters: Set<string>;
   deck: DoublyLinkedList<string, string>;
   extra: DoublyLinkedList<string, string>;
   game: CoreGame;
   hand: DoublyLinkedList<string, string>;
   id: string;
   integrity: number;
+  main?: string;
   recycle: DoublyLinkedList<string, string>;
   starting: CorePlayerStarting;
   type = CORE_PLAYER_TYPE;
 
   constructor(
     game: CoreGame,
-    { characters, deck, extra, hand, id, integrity, recycle, starting }: CorePlayerOptions,
+    { deck, extra, hand, id, integrity, main, recycle, starting }: CorePlayerOptions,
   ) {
     this.game = game;
     this.id = id;
-    this.characters = new Set(characters);
     this.deck = new DoublyLinkedList(deck);
     this.extra = new DoublyLinkedList(extra);
     this.hand = new DoublyLinkedList(hand);
     this.integrity = integrity ?? CORE_INITIAL_PLAYER_INTEGRITY;
+    if (isString(main)) this.main = main;
     this.recycle = new DoublyLinkedList(recycle);
     this.starting = starting;
-  }
-
-  addCharacter(character: CoreObject): this {
-    this.characters.add(character.id);
-    return this;
   }
 
   draw(count: number): CoreEvent | undefined {
@@ -92,24 +87,31 @@ export class CorePlayer {
       .setActor(this);
   }
 
+  /** @todo */
   getAllCharacters(): CoreObject[] {
-    return this.game.state.getObjects(this.characters.values().toArray());
+    const characters: CoreObject[] = [];
+    const mainCharacter = this.getMain();
+    if (mainCharacter) characters.push(mainCharacter);
+    return characters;
   }
 
-  getCharacter(index?: number): CoreObject | undefined {
-    if (isNumber(index))
-      return this.game.state.getObject(this.characters.values().find((_, i) => i === index));
+  getExtra(
+    predicate?: (object: CoreObject, index: number, extra: CoreObject[]) => boolean,
+  ): CoreObject[] {
+    const extra = this.game.state.getObjects(this.extra.toArray());
+    return predicate ? extra.filter(predicate) : extra;
   }
 
   getHand(
     predicate?: (object: CoreObject, index: number, hand: CoreObject[]) => boolean,
   ): CoreObject[] {
-    const objects = this.game.state.getObjects(this.hand.toArray());
-    return predicate ? objects.filter(predicate) : objects;
+    const hand = this.game.state.getObjects(this.hand.toArray());
+    return predicate ? hand.filter(predicate) : hand;
   }
 
-  getMainCharacter(): CoreObject | undefined {
-    return this.getCharacter(0);
+  /** @todo */
+  getMain(): CoreObject | undefined {
+    return this.game.state.getObject(this.main);
   }
 
   getNext(): CorePlayer {
@@ -164,9 +166,8 @@ export class CorePlayer {
   }
 
   toJSON(): CorePlayerData {
-    const { characters, deck, extra, hand, id, integrity, recycle, starting, type } = this;
+    const { deck, extra, hand, id, integrity, main, recycle, starting, type } = this;
     const data: CorePlayerData = {
-      characters: characters.values().toArray(),
       deck: deck.toArray(),
       extra: extra.toArray(),
       hand: hand.toArray(),
@@ -176,6 +177,7 @@ export class CorePlayer {
       starting: structuredClone(starting),
       type,
     };
+    if (isString(main)) data.main = main;
     return data;
   }
 

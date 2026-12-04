@@ -1,4 +1,8 @@
 {
   "name": "initial",
-  "resolve": [{ "type": "round" }, { "type": "goto", "target": 0 }]
+  "resolve": [
+    { "type": "internal", "name": "initial" },
+    { "type": "internal", "name": "initial" },
+    { "type": "sequence", "instructions": [{ "type": "goto" }, { "type": "round" }] }
+  ]
 }

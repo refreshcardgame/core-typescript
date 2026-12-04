@@ -1,4 +1,5 @@
 import { Type } from "typebox";
+import { stubZero } from "./type.ts";
 
 export const CoreRange = Type.Object({ max: Type.Number(), min: Type.Number() });
 export type CoreRange = Type.Static<typeof CoreRange>;
@@ -10,10 +11,11 @@ export class CoreTuple {
     this.elements = elements;
   }
 
-  static from(expression: string): CoreTuple {
-    const elements = expression.slice(1, -1).split(",").map(parseInt);
-    return new CoreTuple(...elements);
-  }
+  static from = (dimensions: number): CoreTuple =>
+    new CoreTuple(...Array.from({ length: dimensions }, stubZero));
+
+  static parse = (expression: string): CoreTuple =>
+    new CoreTuple(...expression.slice(1, -1).split(",").map(parseInt));
 
   equals(other: CoreTuple): boolean {
     const dimensions = this.getDimensions();

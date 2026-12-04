@@ -56,8 +56,32 @@ export type CoreRunner = Iterator<CoreRequest, boolean, CoreRawResponse>;
 export type CoreRunnerResult =
   CoreRunner extends Iterator<infer T, infer TReturn> ? IteratorResult<T, TReturn> : never;
 
+export function createRequest(forms: Map<CorePlayer, CoreRequestForm>): CoreRequest {
+  return Object.fromEntries(forms.entries().map(([{ id }, form]) => [id, form]));
+}
+
 export function createActionRequest(player: CorePlayer, options: string[]): CoreRequest {
   return { [player.id]: { action: { max: 1, min: 0, options } } };
+}
+
+export function createObjectsField(
+  options: CoreObject[],
+  max: number,
+  min: number,
+  defaultOptions?: number[],
+): CoreRequestField {
+  const objects: CoreRequestField = { max, min, options: options.map(getID) };
+  if (defaultOptions) objects.default = defaultOptions;
+  return objects;
+}
+
+export function createObjectsForm(
+  options: CoreObject[],
+  max: number,
+  min: number,
+  defaultOptions?: number[],
+): CoreRequestForm {
+  return { objects: createObjectsField(options, max, min, defaultOptions) };
 }
 
 export function createObjectsRequest(
@@ -67,9 +91,7 @@ export function createObjectsRequest(
   min: number,
   defaultOptions?: number[],
 ): CoreRequest {
-  const objects: CoreRequestField = { max, min, options: options.map(getID) };
-  if (defaultOptions) objects.default = defaultOptions;
-  return { [player.id]: { objects } };
+  return createRequest(new Map([[player, createObjectsForm(options, max, min, defaultOptions)]]));
 }
 
 export function validateResponse(

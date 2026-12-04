@@ -101,6 +101,17 @@ export class CoreState {
     }: CoreStateOptions,
   ) {
     this.game = game;
+    this.buffer = new Set(buffer);
+    this.dimensions = dimensions;
+    this.field = new Map(
+      Object.entries(field ?? {}).map(([position, objects]) => [
+        position,
+        new DoublyLinkedList(objects),
+      ]),
+    );
+    this.random = new CoreRandom(random);
+    this.stack = new Stack(stack);
+    this.void = new Set(voidZone);
 
     for (const [id, card] of Object.entries(cards ?? {})) {
       this.cards.set(id, new CoreCard(this.game, card));
@@ -118,18 +129,7 @@ export class CoreState {
       this.events.set(id, new CoreEvent(this.game, event));
     }
 
-    this.buffer = new Set(buffer);
-    this.dimensions = dimensions;
-    this.field = new Map(
-      Object.entries(field ?? {}).map(([position, objects]) => [
-        position,
-        new DoublyLinkedList(objects),
-      ]),
-    );
     this.order = new DoublyLinkedList(order ?? this.players.keys());
-    this.random = new CoreRandom(random);
-    this.stack = new Stack(stack);
-    this.void = new Set(voidZone);
   }
 
   get<TObtainable extends CoreObtainable>({
@@ -327,7 +327,7 @@ export class CoreState {
     { coordinates, direction }: CoreFieldLocation,
     { side, target }: CoreObjectIndex = { side: CORE_AFTER_SIDE },
   ): CoreObject[] {
-    if (CoreTuple.from(coordinates).getDimensions() !== this.dimensions) return [];
+    if (CoreTuple.parse(coordinates).getDimensions() !== this.dimensions) return [];
     if (!Array.isArray(objects)) objects = [objects];
     const fieldObjects = this.field.getOrInsertComputed(coordinates, stubDoublyLinkedList);
 

@@ -20,6 +20,7 @@ import {
   CoreGotoInstructionType,
   CoreGreaterInstructionType,
   CoreIfInstructionType,
+  CoreInitialInternalName,
   CoreInternalInstructionType,
   CoreLessInstructionType,
   CoreMainPhaseName,
@@ -54,7 +55,11 @@ import { isDestination } from "./position.ts";
 import { CoreGenericRequest, CoreRequest, CoreRequestForm } from "./runner.ts";
 import { CoreTyped, isCoreObject, isCorePlayer, isDefined, serialize } from "./type.ts";
 
-const CoreInternalName = Type.Union([CoreEffectInternalName, CoreTransferInternalName]);
+const CoreInternalName = Type.Union([
+  CoreEffectInternalName,
+  CoreInitialInternalName,
+  CoreTransferInternalName,
+]);
 type CoreInternalName = Type.Static<typeof CoreInternalName>;
 const CoreCyclicInstructionRef = Type.Ref("CoreCyclicInstruction");
 const CoreCyclicInstructionOrLiteralRef = Type.Ref("CoreCyclicInstructionOrLiteral");
@@ -105,7 +110,8 @@ const CoreInstructionDefs = {
     from: CoreCyclicInstructionOrLiteralRef,
   }),
   CoreCyclicGotoInstruction: Type.Interface([Type.Call(CoreTyped, [CoreGotoInstructionType])], {
-    target: CoreCyclicInstructionOrLiteralRef,
+    target: Type.Optional(CoreCyclicInstructionOrLiteralRef),
+    offset: Type.Optional(CoreCyclicInstructionOrLiteralRef),
   }),
   CoreCyclicGreaterInstruction: Type.Interface(
     [Type.Call(CoreTyped, [CoreGreaterInstructionType])],
@@ -289,7 +295,7 @@ const internals: CoreInternalHandlers = {
 
     switch (event.phase) {
       case CORE_REGISTER_EVENT_PHASE:
-        switch (event.step) {
+        switch (event.getStep()) {
           case 0: {
             const id = event.getVariable("object");
             if (!isString(id)) break;
@@ -307,6 +313,16 @@ const internals: CoreInternalHandlers = {
 
       case CORE_RESOLVE_EVENT_PHASE:
         if (event.getParent()?.evaluate(effect.condition)) event.runSubevent(effect.output);
+        break;
+    }
+  },
+  /** @todo */
+  initial: (event) => {
+    switch (event.getStep()) {
+      case 0:
+        break;
+
+      case 1:
         break;
     }
   },
@@ -412,8 +428,10 @@ export const instructions: CoreInstructionHandlers = {
     )
       return event.game.state.parse(Reflect.get(evaluatedFrom, evaluatedProperty));
   },
-  goto: (event, { target }) => {
-    event.setStep(Number(event.evaluate(target)));
+  goto: (event, { target, offset }) => {
+    event.setStep(
+      Number(event.evaluate(target) ?? event.getStep() - 1) + Number(event.evaluate(offset) ?? 0),
+    );
   },
   greater: (event, { left, right }) => Number(event.evaluate(left)) > Number(event.evaluate(right)),
   if: (event, { condition, then: thenInstruction, else: elseInstruction }) => {

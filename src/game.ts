@@ -134,7 +134,7 @@ export class CoreGame implements CoreRunner {
           CoreObject.from(this.state.setCard(new CoreCard(this, options))),
         );
 
-        if (!player.starting.characters.includes(index)) {
+        if (index !== player.starting.main) {
           player.transferIn(object, CORE_EXTRA_ZONE);
           return;
         }
@@ -146,7 +146,7 @@ export class CoreGame implements CoreRunner {
             coordinates: new CoreTuple(this.state.field.size).toString(),
             direction: CORE_NORTH_CARDINAL,
           });
-          player.addCharacter(object);
+          player.main = object.id;
         }
       });
     }

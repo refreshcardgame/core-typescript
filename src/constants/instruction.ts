@@ -37,6 +37,7 @@ export const CORE_VARIABLE_INSTRUCTION_TYPE = "variable" as const;
 export const CORE_WHILE_INSTRUCTION_TYPE = "while" as const;
 
 export const CORE_EFFECT_INTERNAL_NAME = "effect" as const;
+export const CORE_INITIAL_INTERNAL_NAME = "initial" as const;
 export const CORE_TRANSFER_INTERNAL_NAME = "transfer" as const;
 
 export const CORE_END_PHASE_NAME = "end" as const;
@@ -116,6 +117,8 @@ export type CoreWhileInstructionType = Type.Static<typeof CoreWhileInstructionTy
 
 export const CoreEffectInternalName = Type.Literal(CORE_EFFECT_INTERNAL_NAME);
 export type CoreEffectInternalName = Type.Static<typeof CoreEffectInternalName>;
+export const CoreInitialInternalName = Type.Literal(CORE_INITIAL_INTERNAL_NAME);
+export type CoreInitialInternalName = Type.Static<typeof CoreInitialInternalName>;
 export const CoreTransferInternalName = Type.Literal(CORE_TRANSFER_INTERNAL_NAME);
 export type CoreTransferInternalName = Type.Static<typeof CoreTransferInternalName>;
 
