@@ -19,12 +19,12 @@ export class CoreRandom {
   random: Random;
   seed: number;
 
-  constructor({ next, seed }: CoreRandomOptions = {}) {
-    this.next = next ?? 0;
-    this.seed = seed ?? generateSeed();
-    this.random = new Random(new Xoshiro128StarStarRNG(this.seed));
+  constructor({ next = 0, seed = generateSeed() }: CoreRandomOptions = {}) {
+    this.next = next;
+    this.seed = seed;
+    this.random = new Random(new Xoshiro128StarStarRNG(seed));
 
-    for (let i = 0; i < this.next; i++) {
+    for (let i = 0; i < next; i++) {
       this.random.next();
     }
 

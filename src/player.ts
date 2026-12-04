@@ -64,14 +64,23 @@ export class CorePlayer {
 
   constructor(
     game: CoreGame,
-    { deck, extra, hand, id, integrity, main, recycle, starting }: CorePlayerOptions,
+    {
+      deck,
+      extra,
+      hand,
+      id,
+      integrity = CORE_INITIAL_PLAYER_INTEGRITY,
+      main,
+      recycle,
+      starting,
+    }: CorePlayerOptions,
   ) {
     this.game = game;
     this.id = id;
     this.deck = new DoublyLinkedList(deck);
     this.extra = new DoublyLinkedList(extra);
     this.hand = new DoublyLinkedList(hand);
-    this.integrity = integrity ?? CORE_INITIAL_PLAYER_INTEGRITY;
+    this.integrity = integrity;
     if (isString(main)) this.main = main;
     this.recycle = new DoublyLinkedList(recycle);
     this.starting = starting;

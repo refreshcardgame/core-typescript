@@ -12,20 +12,20 @@ export class CoreDefinition {
   cards: Map<string, CoreCardOptions>;
   effects: Map<string, CoreEffectOptions>;
 
-  constructor({ cards, effects }: CoreDefinitionOptions = {}) {
-    this.cards = new Map(Object.entries(cards ?? {}));
-    this.effects = new Map(Object.entries(effects ?? {}));
+  constructor({ cards = {}, effects = {} }: CoreDefinitionOptions = {}) {
+    this.cards = new Map(Object.entries(cards));
+    this.effects = new Map(Object.entries(effects));
     this.defineCard(basicCharacter);
   }
 
-  defineCard(options: CoreCardOptions): CoreCardOptions {
-    this.cards.set(options.name, options);
-    return options;
+  defineCard(options: CoreCardOptions): this {
+    this.cards.set(options.names.join(), options);
+    return this;
   }
 
-  defineEffect(options: CoreEffectOptions): CoreEffectOptions {
+  defineEffect(options: CoreEffectOptions): this {
     this.effects.set(options.name, options);
-    return options;
+    return this;
   }
 
   getCardDefinition(name?: string): CoreCardOptions | undefined {

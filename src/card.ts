@@ -6,11 +6,11 @@ import { CORE_CARD_TYPE, CoreCardType } from "./constants/card.ts";
 import type { CoreGame } from "./game.ts";
 import type { CoreObject } from "./object.ts";
 import type { CorePlayer } from "./player.ts";
-import { CoreNamed, CoreTypedIdentifiable } from "./type.ts";
+import { CoreMultiNamed, CoreTypedIdentifiable } from "./type.ts";
 
 export const CoreCardPayload = Type.Call(CoreTypedIdentifiable, [CoreCardType]);
 export type CoreCardPayload = Type.Static<typeof CoreCardPayload>;
-export const CoreCardInformation = Type.Interface([CoreNamed], {
+export const CoreCardInformation = Type.Interface([CoreMultiNamed], {
   attack: Type.Optional(Type.Number()),
   colors: Type.Array(CoreColor),
   defense: Type.Optional(Type.Number()),
@@ -25,7 +25,7 @@ export const CoreCardData = Type.Interface([CoreCardPayload, CoreCardInformation
 export type CoreCardData = Type.Static<typeof CoreCardData>;
 export const CoreCardOptions = Type.Intersect([
   Type.Partial(Type.Omit(CoreCardData, ["name", "type"])),
-  CoreNamed,
+  CoreMultiNamed,
 ]);
 export type CoreCardOptions = Type.Static<typeof CoreCardOptions>;
 export const CoreCardOptionsValidator = Compile(CoreCardOptions);
@@ -36,7 +36,7 @@ export class CoreCard {
   defense?: number;
   game: CoreGame;
   id: string;
-  name: string;
+  names: Set<string>;
   object?: string;
   owner?: string;
   type = CORE_CARD_TYPE;
@@ -45,17 +45,27 @@ export class CoreCard {
 
   constructor(
     game: CoreGame,
-    { attack, colors, defense, id, name, object, owner, types, usage }: CoreCardOptions,
+    {
+      attack,
+      colors = [],
+      defense,
+      names,
+      id = game.generateID(this.type, ...names),
+      object,
+      owner,
+      types = [],
+      usage,
+    }: CoreCardOptions,
   ) {
     this.game = game;
-    this.name = name;
-    this.id = id ?? this.game.generateID(this.type, name);
+    this.names = new Set(names);
+    this.id = id;
     if (isNumber(attack)) this.attack = attack;
-    this.colors = colors ?? [];
+    this.colors = colors;
     if (isNumber(defense)) this.defense = defense;
     if (isString(object)) this.object = object;
     if (isString(owner)) this.owner = owner;
-    this.types = types ?? [];
+    this.types = types;
     if (isString(usage)) this.usage = usage;
   }
 
@@ -68,8 +78,14 @@ export class CoreCard {
   }
 
   toJSON(): CoreCardData {
-    const { attack, colors, defense, id, name, object, owner, type, types, usage } = this;
-    const data: CoreCardData = { colors: colors.slice(), id, name, type, types: types.slice() };
+    const { attack, colors, defense, id, names, object, owner, type, types, usage } = this;
+    const data: CoreCardData = {
+      colors: colors.slice(),
+      id,
+      names: names.values().toArray(),
+      type,
+      types: types.slice(),
+    };
     if (isNumber(attack)) data.attack = attack;
     if (isNumber(defense)) data.defense = defense;
     if (isString(object)) data.object = object;

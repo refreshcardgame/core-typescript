@@ -11,7 +11,7 @@ import effect from "./events/effect.json" with { type: "json" };
 import type { CoreGame } from "./game.ts";
 import type { CorePlayer } from "./player.ts";
 import { CoreFieldPosition, CorePosition } from "./position.ts";
-import { CoreNamed, CoreTypedIdentifiable } from "./type.ts";
+import { CoreMultiNamed, CoreTypedIdentifiable } from "./type.ts";
 
 export const CoreObjectPayload = Type.Call(CoreTypedIdentifiable, [CoreObjectType]);
 export type CoreObjectPayload = Type.Static<typeof CoreObjectPayload>;
@@ -27,7 +27,7 @@ export const CoreObjectData = Type.Intersect([CoreObjectInformation, CoreObjectP
 export type CoreObjectData = Type.Static<typeof CoreObjectData>;
 export const CoreObjectOptions = Type.Intersect([
   Type.Partial(Type.Omit(CoreObjectData, ["name", "type"])),
-  CoreNamed,
+  CoreMultiNamed,
 ]);
 export type CoreObjectOptions = Type.Static<typeof CoreObjectOptions>;
 
@@ -39,7 +39,7 @@ export class CoreObject {
   defense?: number;
   game: CoreGame;
   id: string;
-  name: string;
+  names: Set<string>;
   owner?: string;
   parent?: string;
   position?: CorePosition;
@@ -52,26 +52,26 @@ export class CoreObject {
     game: CoreGame,
     {
       attack,
-      cards,
-      colors,
+      cards = [],
+      colors = [],
       controller,
       defense,
-      id,
-      name,
+      names,
+      id = game.generateID(this.type, ...names),
       owner,
       parent,
       position,
       types,
       usage,
-      virtual,
+      virtual = false,
     }: CoreObjectOptions,
   ) {
     this.game = game;
-    this.name = name;
-    this.id = id ?? this.game.generateID(this.type, name);
+    this.names = new Set(names);
+    this.id = id;
     if (isNumber(attack)) this.attack = attack;
-    this.cards = cards ?? [];
-    this.colors = colors ?? [];
+    this.cards = cards;
+    this.colors = colors;
     if (isString(controller)) this.controller = controller;
     if (isNumber(defense)) this.defense = defense;
     if (isString(owner)) this.owner = owner;
@@ -79,16 +79,16 @@ export class CoreObject {
     if (position) this.position = position;
     this.types = new Set(types);
     if (isString(usage)) this.usage = usage;
-    this.virtual = virtual ?? false;
+    this.virtual = virtual;
   }
 
   static from = (card: CoreCard): CoreObject => {
-    const { attack, colors, defense, game, id, name, owner, types } = card;
+    const { attack, colors, defense, game, id, names, owner, types } = card;
     const options: CoreObjectOptions = {
       cards: [id],
-      colors: colors?.slice() ?? [],
-      name,
-      types: types?.slice() ?? [],
+      colors: colors.slice(),
+      names: names.values().toArray(),
+      types: types.slice(),
     };
     if (isNumber(attack)) options.attack = attack;
     if (isNumber(defense)) options.defense = defense;
@@ -146,7 +146,7 @@ export class CoreObject {
       controller,
       defense,
       id,
-      name,
+      names,
       owner,
       parent,
       position,
@@ -159,7 +159,7 @@ export class CoreObject {
       cards,
       colors,
       id,
-      name,
+      names: names.values().toArray(),
       type,
       types: types.values().toArray(),
       virtual,

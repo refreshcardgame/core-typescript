@@ -135,61 +135,61 @@ export class CoreEvent implements CoreRunner {
   constructor(
     game: CoreGame,
     {
-      after,
+      after = [],
       aliases,
       character,
-      finished,
-      id,
+      finished = false,
       name,
+      id = game.generateID(this.type, name),
       parent,
-      phase,
+      phase = CORE_REGISTER_EVENT_PHASE,
       player,
       priority: {
         action,
-        actions,
+        actions = {},
         character: priorityCharacter,
         passed,
         pointer,
-        step: priorityStep,
+        step: priorityStep = 0,
         timings,
       } = {},
-      register,
+      register = [],
       request,
-      resolve,
+      resolve = [],
       response,
       result,
-      step,
+      step = 0,
       subevents,
-      variables,
+      variables = {},
     }: CoreEventOptions,
   ) {
     this.game = game;
     this.name = name;
-    this.id = id ?? this.game.generateID(this.type, name);
-    this.after = after ?? [];
+    this.id = id;
+    this.after = after;
     this.aliases = new Set(aliases);
     if (isString(character)) this.character = character;
-    this.finished = finished ?? false;
+    this.finished = finished;
     if (isString(parent)) this.parent = parent;
-    this.phase = phase ?? CORE_REGISTER_EVENT_PHASE;
+    this.phase = phase;
     if (isString(player)) this.player = player;
     this.priority = {
-      actions: new Map(Object.entries(actions ?? {})),
+      actions: new Map(Object.entries(actions)),
       passed: new Set(passed),
-      step: priorityStep ?? 0,
+      step: priorityStep,
       timings: new Set(timings),
     };
     if (isString(action)) this.priority.action = action;
     if (isString(priorityCharacter)) this.priority.character = priorityCharacter;
     if (isString(pointer)) this.priority.pointer = pointer;
-    this.register = register ?? [];
+    this.register = register;
     if (request) this.request = request;
-    this.resolve = resolve ?? [];
+    this.resolve = resolve;
     if (response) this.response = response;
     if (isBoolean(result)) this.result = result;
-    this.step = step ?? 0;
+    this.step = step;
     this.subevents = new Stack(subevents);
-    this.variables = new Map(Object.entries(variables ?? {}).map(([key, value]) => [key, value]));
+    this.variables = new Map(Object.entries(variables).map(([key, value]) => [key, value]));
   }
 
   canTrigger(effect?: string): boolean {

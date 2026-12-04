@@ -88,13 +88,13 @@ export class CoreState {
     game: CoreGame,
     {
       buffer,
-      cards,
+      cards = {},
       dimensions,
-      events,
-      field,
-      objects,
+      events = {},
+      field = {},
+      objects = {},
       order,
-      players,
+      players = {},
       random,
       stack,
       void: voidZone,
@@ -104,28 +104,25 @@ export class CoreState {
     this.buffer = new Set(buffer);
     this.dimensions = dimensions;
     this.field = new Map(
-      Object.entries(field ?? {}).map(([position, objects]) => [
-        position,
-        new DoublyLinkedList(objects),
-      ]),
+      Object.entries(field).map(([position, objects]) => [position, new DoublyLinkedList(objects)]),
     );
     this.random = new CoreRandom(random);
     this.stack = new Stack(stack);
     this.void = new Set(voidZone);
 
-    for (const [id, card] of Object.entries(cards ?? {})) {
+    for (const [id, card] of Object.entries(cards)) {
       this.cards.set(id, new CoreCard(this.game, card));
     }
 
-    for (const [id, object] of Object.entries(objects ?? {})) {
+    for (const [id, object] of Object.entries(objects)) {
       this.objects.set(id, new CoreObject(this.game, object));
     }
 
-    for (const [id, player] of Object.entries(players ?? {})) {
+    for (const [id, player] of Object.entries(players)) {
       this.players.set(id, new CorePlayer(this.game, player));
     }
 
-    for (const [id, event] of Object.entries(events ?? {})) {
+    for (const [id, event] of Object.entries(events)) {
       this.events.set(id, new CoreEvent(this.game, event));
     }
 

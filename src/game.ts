@@ -44,11 +44,11 @@ export class CoreGame implements CoreRunner {
   state: CoreState;
   version: bigint;
 
-  constructor({ definition, started, state, version }: CoreGameOptions) {
+  constructor({ definition, started = false, state, version = 0n }: CoreGameOptions) {
     this.definition = new CoreDefinition(definition);
-    this.started = started ?? false;
+    this.started = started;
+    this.version = version;
     this.state = new CoreState(this, state);
-    this.version = version ?? 0n;
   }
 
   draw(counts: Map<CoreActor, number>): CoreEvent | undefined {

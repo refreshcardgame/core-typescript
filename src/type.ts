@@ -41,6 +41,8 @@ export type CoreTypedIdentifiable<TType extends CoreTypeGenericExtends> = CoreCa
 
 export const CoreNamed = Type.Object({ name: Type.String() });
 export type CoreNamed = Type.Static<typeof CoreNamed>;
+export const CoreMultiNamed = Type.Object({ names: Type.Array(Type.String()) });
+export type CoreMultiNamed = Type.Static<typeof CoreMultiNamed>;
 
 export type CoreObtainable = {
   [K in keyof CoreState]: K extends `${string}s`
