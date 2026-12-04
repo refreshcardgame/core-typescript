@@ -32,7 +32,7 @@ export const CoreCardOptionsValidator = Compile(CoreCardOptions);
 
 export class CoreCard {
   attack?: number;
-  colors: CoreColor[];
+  colors: Set<CoreColor>;
   defense?: number;
   game: CoreGame;
   id: string;
@@ -40,20 +40,20 @@ export class CoreCard {
   object?: string;
   owner?: string;
   type = CORE_CARD_TYPE;
-  types: string[];
+  types: Set<string>;
   usage?: string;
 
   constructor(
     game: CoreGame,
     {
       attack,
-      colors = [],
+      colors,
       defense,
       names,
       id = game.generateID(this.type, ...names),
       object,
       owner,
-      types = [],
+      types,
       usage,
     }: CoreCardOptions,
   ) {
@@ -61,11 +61,11 @@ export class CoreCard {
     this.names = new Set(names);
     this.id = id;
     if (isNumber(attack)) this.attack = attack;
-    this.colors = colors;
+    this.colors = new Set(colors);
     if (isNumber(defense)) this.defense = defense;
     if (isString(object)) this.object = object;
     if (isString(owner)) this.owner = owner;
-    this.types = types;
+    this.types = new Set(types);
     if (isString(usage)) this.usage = usage;
   }
 
@@ -80,11 +80,11 @@ export class CoreCard {
   toJSON(): CoreCardData {
     const { attack, colors, defense, id, names, object, owner, type, types, usage } = this;
     const data: CoreCardData = {
-      colors: colors.slice(),
+      colors: colors.values().toArray(),
       id,
       names: names.values().toArray(),
       type,
-      types: types.slice(),
+      types: types.values().toArray(),
     };
     if (isNumber(attack)) data.attack = attack;
     if (isNumber(defense)) data.defense = defense;

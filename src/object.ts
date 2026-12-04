@@ -33,8 +33,8 @@ export type CoreObjectOptions = Type.Static<typeof CoreObjectOptions>;
 
 export class CoreObject {
   attack?: number;
-  cards: string[];
-  colors: CoreColor[];
+  cards: Set<string>;
+  colors: Set<CoreColor>;
   controller?: string;
   defense?: number;
   game: CoreGame;
@@ -52,8 +52,8 @@ export class CoreObject {
     game: CoreGame,
     {
       attack,
-      cards = [],
-      colors = [],
+      cards,
+      colors,
       controller,
       defense,
       names,
@@ -70,8 +70,8 @@ export class CoreObject {
     this.names = new Set(names);
     this.id = id;
     if (isNumber(attack)) this.attack = attack;
-    this.cards = cards;
-    this.colors = colors;
+    this.cards = new Set(cards);
+    this.colors = new Set(colors);
     if (isString(controller)) this.controller = controller;
     if (isNumber(defense)) this.defense = defense;
     if (isString(owner)) this.owner = owner;
@@ -86,9 +86,9 @@ export class CoreObject {
     const { attack, colors, defense, game, id, names, owner, types } = card;
     const options: CoreObjectOptions = {
       cards: [id],
-      colors: colors.slice(),
+      colors: colors.values().toArray(),
       names: names.values().toArray(),
-      types: types.slice(),
+      types: types.values().toArray(),
     };
     if (isNumber(attack)) options.attack = attack;
     if (isNumber(defense)) options.defense = defense;
@@ -114,12 +114,12 @@ export class CoreObject {
       object.parent = this.id;
     }
 
-    this.cards.length = 0;
+    this.cards.clear();
     return objects;
   }
 
   getCards(): CoreCard[] {
-    return this.game.state.getCards(this.cards);
+    return this.game.state.getCards(this.cards.values().toArray());
   }
 
   getController(): CorePlayer | undefined {
@@ -156,8 +156,8 @@ export class CoreObject {
       virtual,
     } = this;
     const data: CoreObjectData = {
-      cards,
-      colors,
+      cards: cards.values().toArray(),
+      colors: colors.values().toArray(),
       id,
       names: names.values().toArray(),
       type,
