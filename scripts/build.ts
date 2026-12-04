@@ -39,22 +39,20 @@ async function getTypeScriptFiles(dir: string, baseDir = dir): Promise<string[]>
   return files;
 }
 
-async function getJsonFiles(dir: string, baseDir = dir): Promise<string[]> {
+async function getJSONFiles(dir: string): Promise<string[]> {
   const files = [];
-  const items = await readdir(dir);
 
-  for (const item of items) {
+  for (const item of await readdir(dir)) {
     const fullPath = join(dir, item);
-    if ((await stat(fullPath)).isDirectory())
-      files.push(...(await getJsonFiles(fullPath, baseDir)));
+    if ((await stat(fullPath)).isDirectory()) files.push(...(await getJSONFiles(fullPath)));
     else if (item.endsWith(".json")) files.push(fullPath);
   }
 
   return files;
 }
 
-async function copyJsonAssets(srcDir: string, outDir: string): Promise<void> {
-  const files = await getJsonFiles(srcDir);
+async function copyJSONAssets(srcDir: string, outDir: string): Promise<void> {
+  const files = await getJSONFiles(srcDir);
 
   await Promise.all(
     files.map(async (file) => {
@@ -73,6 +71,6 @@ await Promise.all([
     ...esbuildOptions,
     entryPoints: await getTypeScriptFiles(join(PACKAGE_DIR, "src")),
   }),
-  copyJsonAssets(join(PACKAGE_DIR, "src"), join(PACKAGE_DIR, "dist")),
+  copyJSONAssets(join(PACKAGE_DIR, "src"), join(PACKAGE_DIR, "dist")),
   import("./schema.ts"),
 ]);
